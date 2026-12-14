@@ -1,0 +1,17 @@
+services:
+  postgres:
+    image: postgres:17
+    container_name: soccerclub-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: soccerclub
+      POSTGRES_USER: famil
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+    ports:
+      - "5433:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+
+volumes:
+  pgdata:
+  
