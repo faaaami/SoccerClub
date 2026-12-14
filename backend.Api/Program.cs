@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using backend.Infrastructure.Persistence;
 using backend.Api.Middlewares;
+using backend.Infrastructure.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -13,6 +14,9 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// Infra Di
+builder.Services.AddInfrastructure();
 
 var app = builder.Build();
 

@@ -14,7 +14,7 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
 
         builder.Property(u => u.FullName)
             .IsRequired()
-            .HasMaxLength(200);
+            .HasMaxLength(150);
 
         builder.Property(u => u.Email)
             .IsRequired()
@@ -25,11 +25,11 @@ public class UserConfiguration : IEntityTypeConfiguration<User>
             .IsUnique();
 
         builder.Property(u => u.PhoneNumber)
-            .HasMaxLength(20);
+            .HasMaxLength(30);
 
         builder.Property(u => u.PasswordHash)
             .IsRequired()
-            .HasMaxLength(255);
+            .HasMaxLength(100);
 
         builder.Property(u => u.Role)
             .HasConversion<string>()
