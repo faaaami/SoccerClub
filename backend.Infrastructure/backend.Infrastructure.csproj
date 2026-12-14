@@ -11,4 +11,10 @@
       <ProjectReference Include="..\backend.Domain\backend.Domain.csproj" />
     </ItemGroup>
 
+    <ItemGroup>
+      <Folder Include="Persistance\Configurations\" />
+      <Folder Include="Repositories\" />
+      <Folder Include="Services\" />
+    </ItemGroup>
+
 </Project>
