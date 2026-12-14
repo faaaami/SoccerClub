@@ -1,3 +1,4 @@
+using backend.Application.Common.Responses;
 using backend.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
 
@@ -19,14 +20,21 @@ public class HealthController : ControllerBase
     {
         var databaseReachable = await CanReachDatabaseAsync(cancellationToken);
 
-        var body = new
+        if (!databaseReachable)
         {
-            status = databaseReachable ? "Healthy" : "Unhealthy",
-            database = databaseReachable ? "Connected" : "Unavailable",
+            return StatusCode(
+                StatusCodes.Status503ServiceUnavailable,
+                ApiResponse<object>.Fail("Database is unavailable."));
+        }
+
+        var data = new
+        {
+            status = "Healthy",
+            database = "Connected",
             timestampUtc = DateTime.UtcNow
         };
 
-        return databaseReachable ? Ok(body) : StatusCode(StatusCodes.Status503ServiceUnavailable, body);
+        return Ok(ApiResponse<object>.Ok(data, "Service is healthy."));
     }
 
     private async Task<bool> CanReachDatabaseAsync(CancellationToken cancellationToken)
@@ -40,5 +48,4 @@ public class HealthController : ControllerBase
             return false;
         }
     }
-    
 }
