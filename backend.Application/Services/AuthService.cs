@@ -10,7 +10,9 @@ namespace backend.Application.Services;
 public class AuthService : IAuthService
 {
     private static readonly TimeSpan VerificationLifetime = TimeSpan.FromHours(24);
+    private static readonly TimeSpan RefreshLifetime = TimeSpan.FromDays(30);
     private readonly IJwtTokenService _jwtTokenService;
+    private readonly IRefreshTokenRepository _refreshTokens;
 
     // Move this to configuration later.
     private const string FrontendBaseUrl = "http://localhost:3000";
@@ -25,13 +27,15 @@ public class AuthService : IAuthService
         IEmailVerificationTokenRepository tokens,
         IPasswordHasher passwordHasher,
         IEmailSender emailSender,
-        IJwtTokenService jwtTokenService)
+        IJwtTokenService jwtTokenService,
+        IRefreshTokenRepository refreshTokens)
     {
         _users = users;
         _tokens = tokens;
         _passwordHasher = passwordHasher;
         _emailSender = emailSender;
         _jwtTokenService = jwtTokenService;
+        _refreshTokens = refreshTokens;
     }
 
     public async Task RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -119,8 +123,60 @@ public class AuthService : IAuthService
             throw new UnauthorizedException("This account is deactivated.");
         }
 
-        var (token, expiresAt) = _jwtTokenService.CreateToken(user);
-        return new LoginResponse(token, expiresAt, user.Email, user.Role.ToString());
+        return await IssueTokensAsync(user, cancellationToken);
+    }
+
+    public async Task<LoginResponse> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
+    {
+        var stored = await _refreshTokens.GetByTokenHashAsync(TokenHelper.HashToken(refreshToken), cancellationToken);
+        var now = DateTime.UtcNow;
+
+        if (stored is null || stored.RevokedAtUtc is not null || stored.ExpiresAtUtc < now)
+        {
+            throw new UnauthorizedException("Your session has expired. Please log in again.");
+        }
+
+        var user = await _users.GetByIdAsync(stored.UserId, cancellationToken);
+        if (user is null || !user.IsActive)
+        {
+            throw new UnauthorizedException("Your session has expired. Please log in again.");
+        }
+
+        // Rotate: the old refresh token is revoked and a new one is issued.
+        stored.RevokedAtUtc = now;
+        await _refreshTokens.UpdateAsync(stored, cancellationToken);
+
+        return await IssueTokensAsync(user, cancellationToken);
+    }
+
+    public async Task LogoutAsync(string refreshToken, CancellationToken cancellationToken = default)
+    {
+        var stored = await _refreshTokens.GetByTokenHashAsync(TokenHelper.HashToken(refreshToken), cancellationToken);
+
+        // Unknown or already revoked tokens are ignored, so logout always looks the same.
+        if (stored is null || stored.RevokedAtUtc is not null)
+        {
+            return;
+        }
+
+        stored.RevokedAtUtc = DateTime.UtcNow;
+        await _refreshTokens.UpdateAsync(stored, cancellationToken);
+    }
+
+    // Creates an access token and a new refresh token. Only the refresh token's hash is stored.
+    private async Task<LoginResponse> IssueTokensAsync(User user, CancellationToken cancellationToken)
+    {
+        var (accessToken, accessExpiresAt) = _jwtTokenService.CreateToken(user);
+
+        var refreshToken = TokenHelper.GenerateToken();
+        await _refreshTokens.AddAsync(new RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = TokenHelper.HashToken(refreshToken),
+            ExpiresAtUtc = DateTime.UtcNow.Add(RefreshLifetime)
+        }, cancellationToken);
+
+        return new LoginResponse(accessToken, accessExpiresAt, refreshToken, user.Email, user.Role.ToString());
     }
 
     public async Task ResendVerificationAsync(string email, CancellationToken cancellationToken = default)

@@ -15,6 +15,7 @@ public static class DependencyInjection
         services.AddScoped<IEmailSender, ConsoleEmailSender>();
         services.AddScoped<IUserRepository, UserRepository>();
         services.AddScoped<IEmailVerificationTokenRepository, EmailVerificationTokenRepository>();
+        services.AddScoped<IRefreshTokenRepository, RefreshTokenRepository>();
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         return services;
     }
