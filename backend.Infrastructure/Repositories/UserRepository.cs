@@ -14,6 +14,9 @@ public class UserRepository : IUserRepository
         _db = db;
     }
 
+    public Task<User?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
+        _db.Users.FirstOrDefaultAsync(u => u.Id == id, cancellationToken);
+
     public Task<User?> GetByEmailAsync(string email, CancellationToken cancellationToken = default) =>
         _db.Users.FirstOrDefaultAsync(u => u.Email == email, cancellationToken);
 
@@ -24,6 +27,13 @@ public class UserRepository : IUserRepository
     public async Task AddAsync(User user, CancellationToken cancellationToken = default)
     {
         _db.Users.Add(user);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
+
+    // Saves changes to an existing user immediately.
+    public async Task UpdateAsync(User user, CancellationToken cancellationToken = default)
+    {
+        _db.Users.Update(user);
         await _db.SaveChangesAsync(cancellationToken);
     }
 }
