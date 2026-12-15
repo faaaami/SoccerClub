@@ -73,6 +73,32 @@ public class AuthController : ControllerBase
         return Ok(ApiResponse<LoginResponse>.Ok(response, "Login successful."));
     }
 
+    [HttpPost("refresh")]
+    public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            throw new ValidationException("Refresh token is required.");
+        }
+
+        var response = await _authService.RefreshAsync(request.RefreshToken, cancellationToken);
+
+        return Ok(ApiResponse<LoginResponse>.Ok(response, "Token refreshed."));
+    }
+
+    [HttpPost("logout")]
+    public async Task<IActionResult> Logout([FromBody] RefreshRequest request, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(request.RefreshToken))
+        {
+            throw new ValidationException("Refresh token is required.");
+        }
+
+        await _authService.LogoutAsync(request.RefreshToken, cancellationToken);
+
+        return Ok(ApiResponse<object>.Ok(null, "Logged out."));
+    }
+
     [HttpPost("resend-verification")]
     [EnableRateLimiting("resend-verification")]
     public async Task<IActionResult> ResendVerification([FromBody] ResendVerificationRequest request, CancellationToken cancellationToken)

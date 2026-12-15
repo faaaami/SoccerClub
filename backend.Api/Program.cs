@@ -9,6 +9,8 @@ using System.Security.Claims;
 using System.Text;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Authorization;
+using backend.Api.Authorization;
 using System.Threading.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
@@ -89,7 +91,15 @@ builder.Services
         };
     });
 
-builder.Services.AddAuthorization();
+builder.Services.AddAuthorization(options =>
+{
+    // Admin role, read from the token. Role changes take effect at the next login.
+    options.AddPolicy("AdminOnly", policy => policy.RequireRole("Admin"));
+
+    // Email verified and account active, read from the database.
+    options.AddPolicy("VerifiedUser", policy => policy.Requirements.Add(new VerifiedUserRequirement()));
+});
+builder.Services.AddScoped<IAuthorizationHandler, VerifiedUserHandler>();
 
 // Rate limit: 3 resend-verification requests per IP every 15 minutes.
 builder.Services.AddRateLimiter(options =>
