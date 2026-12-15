@@ -7,6 +7,7 @@ using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
+using Microsoft.AspNetCore.Hosting;
 using ValidationException = backend.Application.Common.Exceptions.ValidationException;
 
 namespace backend.Api.Controllers;
@@ -18,14 +19,21 @@ public class AuthController : ControllerBase
     private readonly IAuthService _authService;
     private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
+    private readonly IWebHostEnvironment _environment;
+
+    private const string RefreshCookieName = "refreshToken";
+    private const string RefreshCookiePath = "/api/auth";
+    private static readonly TimeSpan RefreshCookieLifetime = TimeSpan.FromDays(30);
     private readonly IValidator<ResendVerificationRequest> _resendValidator;
 
     public AuthController(
         IAuthService authService,
         IValidator<RegisterRequest> registerValidator,
         IValidator<LoginRequest> loginValidator,
-        IValidator<ResendVerificationRequest> resendValidator)
+        IValidator<ResendVerificationRequest> resendValidator,
+        IWebHostEnvironment environment)
     {
+        _environment = environment;
         _authService = authService;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
@@ -68,35 +76,56 @@ public class AuthController : ControllerBase
             throw new ValidationException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
         }
 
-        var response = await _authService.LoginAsync(request, cancellationToken);
+        var result = await _authService.LoginAsync(request, cancellationToken);
+        SetRefreshCookie(result.RefreshToken);
 
-        return Ok(ApiResponse<LoginResponse>.Ok(response, "Login successful."));
+        return Ok(ApiResponse<LoginResponse>.Ok(result.Response, "Login successful."));
     }
 
     [HttpPost("refresh")]
-    public async Task<IActionResult> Refresh([FromBody] RefreshRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Refresh(CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.RefreshToken))
-        {
-            throw new ValidationException("Refresh token is required.");
-        }
+        // The refresh token comes from the httpOnly cookie, so scripts on the page never see it.
+        var refreshToken = Request.Cookies[RefreshCookieName] ?? string.Empty;
 
-        var response = await _authService.RefreshAsync(request.RefreshToken, cancellationToken);
+        var result = await _authService.RefreshAsync(refreshToken, cancellationToken);
+        SetRefreshCookie(result.RefreshToken);
 
-        return Ok(ApiResponse<LoginResponse>.Ok(response, "Token refreshed."));
+        return Ok(ApiResponse<LoginResponse>.Ok(result.Response, "Token refreshed."));
     }
 
     [HttpPost("logout")]
-    public async Task<IActionResult> Logout([FromBody] RefreshRequest request, CancellationToken cancellationToken)
+    public async Task<IActionResult> Logout(CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.RefreshToken))
-        {
-            throw new ValidationException("Refresh token is required.");
-        }
-
-        await _authService.LogoutAsync(request.RefreshToken, cancellationToken);
+        var refreshToken = Request.Cookies[RefreshCookieName] ?? string.Empty;
+        await _authService.LogoutAsync(refreshToken, cancellationToken);
+        DeleteRefreshCookie();
 
         return Ok(ApiResponse<object>.Ok(null, "Logged out."));
+    }
+
+    private void SetRefreshCookie(string refreshToken)
+    {
+        Response.Cookies.Append(RefreshCookieName, refreshToken, new CookieOptions
+        {
+            HttpOnly = true,
+            // Secure requires HTTPS. Local development runs over HTTP, so it's only on outside development.
+            Secure = !_environment.IsDevelopment(),
+            SameSite = SameSiteMode.Lax,
+            Path = RefreshCookiePath,
+            Expires = DateTimeOffset.UtcNow.Add(RefreshCookieLifetime)
+        });
+    }
+
+    private void DeleteRefreshCookie()
+    {
+        Response.Cookies.Delete(RefreshCookieName, new CookieOptions
+        {
+            HttpOnly = true,
+            Secure = !_environment.IsDevelopment(),
+            SameSite = SameSiteMode.Lax,
+            Path = RefreshCookiePath
+        });
     }
 
     [HttpPost("resend-verification")]
