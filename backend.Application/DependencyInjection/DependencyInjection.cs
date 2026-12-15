@@ -18,6 +18,7 @@ public static class DependencyInjection
         services.AddScoped<IGroundService, GroundService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
         services.AddScoped<IBookingService, BookingService>();
+        services.AddScoped<IAdminDashboardService, AdminDashboardService>();
         return services;
     }
 }
