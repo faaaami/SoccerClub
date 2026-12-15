@@ -12,6 +12,16 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
 
+  # Local test inbox. Emails are not delivered anywhere else.
+  # Web UI: http://localhost:8025   SMTP: localhost:1025
+  mailpit:
+    image: axllent/mailpit
+    container_name: soccerclub-mailpit
+    restart: unless-stopped
+    ports:
+      - "1025:1025"
+      - "8025:8025"
+
 volumes:
   pgdata:
   

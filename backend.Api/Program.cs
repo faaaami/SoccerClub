@@ -45,6 +45,7 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // JWT settings
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
+builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
 
 // Infra Di
 builder.Services.AddInfrastructure();
