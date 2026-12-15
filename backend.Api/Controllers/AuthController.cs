@@ -6,6 +6,7 @@ using backend.Application.Interfaces.Services;
 using FluentValidation;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 using ValidationException = backend.Application.Common.Exceptions.ValidationException;
 
 namespace backend.Api.Controllers;
@@ -17,15 +18,18 @@ public class AuthController : ControllerBase
     private readonly IAuthService _authService;
     private readonly IValidator<RegisterRequest> _registerValidator;
     private readonly IValidator<LoginRequest> _loginValidator;
+    private readonly IValidator<ResendVerificationRequest> _resendValidator;
 
     public AuthController(
         IAuthService authService,
         IValidator<RegisterRequest> registerValidator,
-        IValidator<LoginRequest> loginValidator)
+        IValidator<LoginRequest> loginValidator,
+        IValidator<ResendVerificationRequest> resendValidator)
     {
         _authService = authService;
         _registerValidator = registerValidator;
         _loginValidator = loginValidator;
+        _resendValidator = resendValidator;
     }
 
     [HttpPost("register")]
@@ -67,6 +71,22 @@ public class AuthController : ControllerBase
         var response = await _authService.LoginAsync(request, cancellationToken);
 
         return Ok(ApiResponse<LoginResponse>.Ok(response, "Login successful."));
+    }
+
+    [HttpPost("resend-verification")]
+    [EnableRateLimiting("resend-verification")]
+    public async Task<IActionResult> ResendVerification([FromBody] ResendVerificationRequest request, CancellationToken cancellationToken)
+    {
+        var validation = await _resendValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            throw new ValidationException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        await _authService.ResendVerificationAsync(request.Email, cancellationToken);
+
+        // Same message whether or not the email exists, so this can't be used to find accounts.
+        return Ok(ApiResponse<object>.Ok(null, "If an unverified account exists for that email, a new verification link has been sent."));
     }
 
     [Authorize]
