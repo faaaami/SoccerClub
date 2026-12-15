@@ -123,6 +123,33 @@ public class AuthService : IAuthService
         return new LoginResponse(token, expiresAt, user.Email, user.Role.ToString());
     }
 
+    public async Task ResendVerificationAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var user = await _users.GetByEmailAsync(normalizedEmail, cancellationToken);
+
+        // Do nothing for unknown or already verified emails. The caller gets the same response either way.
+        if (user is null || user.IsEmailVerified)
+        {
+            return;
+        }
+
+        var token = TokenHelper.GenerateToken();
+        await _tokens.AddAsync(new EmailVerificationToken
+        {
+            UserId = user.Id,
+            TokenHash = TokenHelper.HashToken(token),
+            ExpiresAtUtc = DateTime.UtcNow.Add(VerificationLifetime)
+        }, cancellationToken);
+
+        var link = $"{FrontendBaseUrl}/verify-email?token={token}";
+        await _emailSender.SendAsync(
+            user.Email,
+            "Verify your email",
+            $"<p>Click the link to verify your email:</p><p><a href=\"{link}\">{link}</a></p>",
+            cancellationToken);
+    }
+
     public async Task<UserProfileResponse> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default)
     {
         var user = await _users.GetByIdAsync(userId, cancellationToken)
