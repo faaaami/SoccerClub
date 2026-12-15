@@ -14,6 +14,8 @@ public class AppDbContext : DbContext
     public DbSet<User> Users => Set<User>();
     public DbSet<EmailVerificationToken> EmailVerificationTokens => Set<EmailVerificationToken>();
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
+    public DbSet<Ground> Grounds => Set<Ground>();
+    public DbSet<GroundPhoto> GroundPhotos => Set<GroundPhoto>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
