@@ -1,0 +1,8 @@
+using backend.Application.DTOs.Auth;
+
+namespace backend.Application.Interfaces.Services;
+
+public interface IAuthService
+{
+    Task RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default);
+}

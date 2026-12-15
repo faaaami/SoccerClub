@@ -1,6 +1,9 @@
 using backend.Application.Interfaces.Services;
 using backend.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
+using backend.Application.Interfaces.Repositories;
+using backend.Infrastructure.Repositories;
+
 
 namespace backend.Infrastructure.DependencyInjection;
 
@@ -10,6 +13,8 @@ public static class DependencyInjection
     {
         services.AddScoped<IPasswordHasher, PasswordHasher>();
         services.AddScoped<IEmailSender, ConsoleEmailSender>();
+        services.AddScoped<IUserRepository, UserRepository>();
+        services.AddScoped<IEmailVerificationTokenRepository, EmailVerificationTokenRepository>();
         return services;
     }
 }

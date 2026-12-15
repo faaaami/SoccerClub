@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using backend.Infrastructure.Persistence;
 using backend.Api.Middlewares;
 using backend.Infrastructure.DependencyInjection;
+using backend.Application.DependencyInjection;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -17,6 +18,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 
 // Infra Di
 builder.Services.AddInfrastructure();
+// Application Di
+builder.Services.AddApplication();
 
 var app = builder.Build();
 
