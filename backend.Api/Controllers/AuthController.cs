@@ -13,11 +13,16 @@ public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
     private readonly IValidator<RegisterRequest> _registerValidator;
+    private readonly IValidator<LoginRequest> _loginValidator;
 
-    public AuthController(IAuthService authService, IValidator<RegisterRequest> registerValidator)
+    public AuthController(
+        IAuthService authService,
+        IValidator<RegisterRequest> registerValidator,
+        IValidator<LoginRequest> loginValidator)
     {
         _authService = authService;
         _registerValidator = registerValidator;
+        _loginValidator = loginValidator;
     }
 
     [HttpPost("register")]
@@ -45,5 +50,19 @@ public class AuthController : ControllerBase
         await _authService.VerifyEmailAsync(token, cancellationToken);
 
         return Ok(ApiResponse<object>.Ok(null, "Email verified. You can now log in."));
+    }
+    
+    [HttpPost("login")]
+    public async Task<IActionResult> Login([FromBody] LoginRequest request, CancellationToken cancellationToken)
+    {
+        var validation = await _loginValidator.ValidateAsync(request, cancellationToken);
+        if (!validation.IsValid)
+        {
+            throw new ValidationException(string.Join(" ", validation.Errors.Select(e => e.ErrorMessage)));
+        }
+
+        var response = await _authService.LoginAsync(request, cancellationToken);
+
+        return Ok(ApiResponse<LoginResponse>.Ok(response, "Login successful."));
     }
 }

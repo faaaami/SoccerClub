@@ -3,6 +3,7 @@ using backend.Infrastructure.Persistence;
 using backend.Api.Middlewares;
 using backend.Infrastructure.DependencyInjection;
 using backend.Application.DependencyInjection;
+using backend.Application.Common.Options;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -15,6 +16,9 @@ builder.Services.AddSwaggerGen();
 
 builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection")));
+
+// JWT settings
+builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 
 // Infra Di
 builder.Services.AddInfrastructure();
