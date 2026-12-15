@@ -26,6 +26,8 @@ public class AppDbContext : DbContext
         modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
         modelBuilder.ApplyConfiguration(new BookingConfiguration());
         modelBuilder.ApplyConfiguration(new BlockedSlotConfiguration());
+        modelBuilder.ApplyConfiguration(new GroundConfiguration());
+        modelBuilder.ApplyConfiguration(new GroundPhotoConfiguration());
         
     }
 }

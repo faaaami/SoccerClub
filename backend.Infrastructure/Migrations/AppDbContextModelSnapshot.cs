@@ -157,7 +157,8 @@ namespace backend.Infrastructure.Migrations
 
                     b.Property<string>("Address")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(300)
+                        .HasColumnType("character varying(300)");
 
                     b.Property<bool>("AllowsNinetyMinutes")
                         .HasColumnType("boolean");
@@ -166,36 +167,50 @@ namespace backend.Infrastructure.Migrations
                         .HasColumnType("boolean");
 
                     b.Property<TimeOnly>("ClosingTime")
-                        .HasColumnType("time without time zone");
+                        .HasColumnType("time");
 
                     b.Property<DateTime>("CreatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.Property<string>("Description")
-                        .HasColumnType("text");
+                        .HasMaxLength(2000)
+                        .HasColumnType("character varying(2000)");
 
-                    b.Property<int>("Emirate")
-                        .HasColumnType("integer");
+                    b.Property<string>("Emirate")
+                        .IsRequired()
+                        .HasMaxLength(30)
+                        .HasColumnType("character varying(30)");
 
                     b.Property<decimal>("HourlyRate")
-                        .HasColumnType("numeric");
+                        .HasPrecision(10, 2)
+                        .HasColumnType("numeric(10,2)");
 
                     b.Property<bool>("IsActive")
                         .HasColumnType("boolean");
 
                     b.Property<string>("Name")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(150)
+                        .HasColumnType("character varying(150)");
 
                     b.Property<TimeOnly>("OpeningTime")
-                        .HasColumnType("time without time zone");
+                        .HasColumnType("time");
 
                     b.Property<DateTime?>("UpdatedAtUtc")
                         .HasColumnType("timestamp with time zone");
 
                     b.HasKey("Id");
 
-                    b.ToTable("Grounds");
+                    b.HasIndex("IsActive", "Emirate");
+
+                    b.ToTable("Grounds", null, t =>
+                        {
+                            t.HasCheckConstraint("CK_Grounds_AtLeastOneDuration", "\"AllowsSixtyMinutes\" OR \"AllowsNinetyMinutes\"");
+
+                            t.HasCheckConstraint("CK_Grounds_ClosingAfterOpening", "\"ClosingTime\" > \"OpeningTime\"");
+
+                            t.HasCheckConstraint("CK_Grounds_HourlyRate_Positive", "\"HourlyRate\" > 0");
+                        });
                 });
 
             modelBuilder.Entity("backend.Domain.Entities.GroundPhoto", b =>
@@ -209,16 +224,18 @@ namespace backend.Infrastructure.Migrations
 
                     b.Property<string>("ImageUrl")
                         .IsRequired()
-                        .HasColumnType("text");
+                        .HasMaxLength(500)
+                        .HasColumnType("character varying(500)");
 
                     b.Property<int>("SortOrder")
                         .HasColumnType("integer");
 
                     b.HasKey("Id");
 
-                    b.HasIndex("GroundId");
+                    b.HasIndex("GroundId", "SortOrder")
+                        .IsUnique();
 
-                    b.ToTable("GroundPhotos");
+                    b.ToTable("GroundPhotos", (string)null);
                 });
 
             modelBuilder.Entity("backend.Domain.Entities.RefreshToken", b =>

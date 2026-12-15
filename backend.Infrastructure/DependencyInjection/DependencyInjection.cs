@@ -23,6 +23,7 @@ public static class DependencyInjection
         services.AddScoped<IBookingRepository, BookingRepository>();
         services.AddScoped<ITransactionRunner, EfTransactionRunner>();
         services.AddScoped<IAdminDashboardRepository, AdminDashboardRepository>();
+        services.AddScoped<IAdminGroundRepository, AdminGroundRepository>();
         return services;
     }
 }
