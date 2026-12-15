@@ -27,4 +27,6 @@ public class Ground
     public DateTime? UpdatedAtUtc { get; set; }
 
     public ICollection<GroundPhoto> Photos { get; set; } = new List<GroundPhoto>();
+    public ICollection<Booking> Bookings { get; set; } = new List<Booking>();
+    public ICollection<BlockedSlot> BlockedSlots { get; set; } = new List<BlockedSlot>();
 }

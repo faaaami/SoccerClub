@@ -16,12 +16,16 @@ public class AppDbContext : DbContext
     public DbSet<RefreshToken> RefreshTokens => Set<RefreshToken>();
     public DbSet<Ground> Grounds => Set<Ground>();
     public DbSet<GroundPhoto> GroundPhotos => Set<GroundPhoto>();
+    public DbSet<Booking> Bookings => Set<Booking>();
+    public DbSet<BlockedSlot> BlockedSlots => Set<BlockedSlot>();
 
     protected override void OnModelCreating(ModelBuilder modelBuilder)
     {
         modelBuilder.ApplyConfiguration(new UserConfiguration());
         modelBuilder.ApplyConfiguration(new EmailVerificationTokenConfiguration());
         modelBuilder.ApplyConfiguration(new RefreshTokenConfiguration());
+        modelBuilder.ApplyConfiguration(new BookingConfiguration());
+        modelBuilder.ApplyConfiguration(new BlockedSlotConfiguration());
         
     }
 }
