@@ -122,4 +122,20 @@ public class AuthService : IAuthService
         var (token, expiresAt) = _jwtTokenService.CreateToken(user);
         return new LoginResponse(token, expiresAt, user.Email, user.Role.ToString());
     }
+
+    public async Task<UserProfileResponse> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default)
+    {
+        var user = await _users.GetByIdAsync(userId, cancellationToken)
+            ?? throw new NotFoundException("User not found.");
+
+        return new UserProfileResponse(
+            user.Id,
+            user.FullName,
+            user.Email,
+            user.PhoneNumber,
+            user.Role.ToString(),
+            user.IsEmailVerified,
+            user.EmailVerifiedAtUtc,
+            user.IsActive);
+    }
 }

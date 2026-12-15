@@ -1,7 +1,10 @@
+using System.Security.Claims;
+using backend.Application.Common.Exceptions;
 using backend.Application.Common.Responses;
 using backend.Application.DTOs.Auth;
 using backend.Application.Interfaces.Services;
 using FluentValidation;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using ValidationException = backend.Application.Common.Exceptions.ValidationException;
 
@@ -64,5 +67,20 @@ public class AuthController : ControllerBase
         var response = await _authService.LoginAsync(request, cancellationToken);
 
         return Ok(ApiResponse<LoginResponse>.Ok(response, "Login successful."));
+    }
+
+    [Authorize]
+    [HttpGet("me")]
+    public async Task<IActionResult> Me(CancellationToken cancellationToken)
+    {
+        var userIdValue = User.FindFirstValue(ClaimTypes.NameIdentifier);
+        if (!Guid.TryParse(userIdValue, out var userId))
+        {
+            throw new UnauthorizedException("Invalid token.");
+        }
+
+        var profile = await _authService.GetCurrentUserAsync(userId, cancellationToken);
+
+        return Ok(ApiResponse<UserProfileResponse>.Ok(profile, "Profile loaded."));
     }
 }
