@@ -1,6 +1,18 @@
+using backend.Application.DTOs.Auth;
+using backend.Application.Interfaces.Services;
+using backend.Application.Services;
+using backend.Application.Validators;
+using FluentValidation;
+using Microsoft.Extensions.DependencyInjection;
+
 namespace backend.Application.DependencyInjection;
 
-public class DependencyInjection
+public static class DependencyInjection
 {
-    
+    public static IServiceCollection AddApplication(this IServiceCollection services)
+    {
+        services.AddScoped<IAuthService, AuthService>();
+        services.AddScoped<IValidator<RegisterRequest>, RegisterRequestValidator>();
+        return services;
+    }
 }

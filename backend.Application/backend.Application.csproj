@@ -12,14 +12,12 @@
 
     <ItemGroup>
       <Folder Include="Common\" />
-      <Folder Include="DTOs\" />
       <Folder Include="Interfaces\Repositories\" />
-      <Folder Include="Services\" />
-      <Folder Include="Validators\" />
     </ItemGroup>
 
     <ItemGroup>
       <PackageReference Include="FluentValidation" Version="12.2.0" />
+      <PackageReference Include="Microsoft.Extensions.DependencyInjection.Abstractions" Version="11.0.1" />
     </ItemGroup>
 
 </Project>
