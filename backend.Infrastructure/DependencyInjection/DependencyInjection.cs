@@ -3,6 +3,7 @@ using backend.Infrastructure.Services;
 using Microsoft.Extensions.DependencyInjection;
 using backend.Application.Interfaces.Repositories;
 using backend.Infrastructure.Repositories;
+using backend.Infrastructure.Persistence;
 
 
 namespace backend.Infrastructure.DependencyInjection;
@@ -19,6 +20,8 @@ public static class DependencyInjection
         services.AddScoped<IJwtTokenService, JwtTokenService>();
         services.AddScoped<IGroundRepository, GroundRepository>();
         services.AddScoped<IScheduleRepository, ScheduleRepository>();
+        services.AddScoped<IBookingRepository, BookingRepository>();
+        services.AddScoped<ITransactionRunner, EfTransactionRunner>();
         return services;
     }
 }

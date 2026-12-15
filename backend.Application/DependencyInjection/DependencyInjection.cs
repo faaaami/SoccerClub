@@ -17,6 +17,7 @@ public static class DependencyInjection
         services.AddScoped<IValidator<ResendVerificationRequest>, ResendVerificationRequestValidator>();
         services.AddScoped<IGroundService, GroundService>();
         services.AddScoped<IAvailabilityService, AvailabilityService>();
+        services.AddScoped<IBookingService, BookingService>();
         return services;
     }
 }

@@ -9,9 +9,6 @@ namespace backend.Application.Services;
 
 public class AvailabilityService : IAvailabilityService
 {
-    // UAE has no daylight saving time, so this zone is always UTC+4.
-    private static readonly TimeZoneInfo UaeTimeZone = TimeZoneInfo.FindSystemTimeZoneById("Asia/Dubai");
-
     // A new slot can start every 30 minutes.
     private const int StepMinutes = 30;
 
@@ -39,8 +36,8 @@ public class AvailabilityService : IAvailabilityService
             throw new ValidationException("This ground does not allow 90 minute sessions.");
         }
 
-        var dayStart = ToUtc(date, ground.OpeningTime);
-        var dayEnd = ToUtc(date, ground.ClosingTime);
+        var dayStart = UaeTime.ToUtc(date, ground.OpeningTime);
+        var dayEnd = UaeTime.ToUtc(date, ground.ClosingTime);
 
         var bookings = await _schedule.GetConfirmedBookingsAsync(groundId, dayStart, dayEnd, cancellationToken);
         var blocks = await _schedule.GetBlockedSlotsAsync(groundId, dayStart, dayEnd, cancellationToken);
@@ -58,7 +55,7 @@ public class AvailabilityService : IAvailabilityService
                     ? SlotStatus.Blocked
                     : SlotStatus.Free;
 
-            slots.Add(new SlotResponse(ToLocalTime(start), ToLocalTime(end), price, status.ToString()));
+            slots.Add(new SlotResponse(UaeTime.ToTime(start), UaeTime.ToTime(end), price, status.ToString()));
         }
 
         return new AvailabilityResponse(groundId, date, durationMinutes, slots);
@@ -66,10 +63,4 @@ public class AvailabilityService : IAvailabilityService
 
     private static bool Overlaps(TimeRange range, DateTime start, DateTime end) =>
         range.Start < end && range.End > start;
-
-    private static DateTime ToUtc(DateOnly date, TimeOnly time) =>
-        TimeZoneInfo.ConvertTimeToUtc(date.ToDateTime(time), UaeTimeZone);
-
-    private static TimeOnly ToLocalTime(DateTime utc) =>
-        TimeOnly.FromDateTime(TimeZoneInfo.ConvertTimeFromUtc(utc, UaeTimeZone));
 }
