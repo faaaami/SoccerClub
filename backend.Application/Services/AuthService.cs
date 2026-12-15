@@ -107,7 +107,7 @@ public class AuthService : IAuthService
         await _tokens.UpdateAsync(storedToken, cancellationToken);
     }
     
-    public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    public async Task<AuthResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
     {
         var email = request.Email.Trim().ToLowerInvariant();
         var user = await _users.GetByEmailAsync(email, cancellationToken);
@@ -126,7 +126,7 @@ public class AuthService : IAuthService
         return await IssueTokensAsync(user, cancellationToken);
     }
 
-    public async Task<LoginResponse> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
+    public async Task<AuthResult> RefreshAsync(string refreshToken, CancellationToken cancellationToken = default)
     {
         var stored = await _refreshTokens.GetByTokenHashAsync(TokenHelper.HashToken(refreshToken), cancellationToken);
         var now = DateTime.UtcNow;
@@ -164,7 +164,7 @@ public class AuthService : IAuthService
     }
 
     // Creates an access token and a new refresh token. Only the refresh token's hash is stored.
-    private async Task<LoginResponse> IssueTokensAsync(User user, CancellationToken cancellationToken)
+    private async Task<AuthResult> IssueTokensAsync(User user, CancellationToken cancellationToken)
     {
         var (accessToken, accessExpiresAt) = _jwtTokenService.CreateToken(user);
 
@@ -176,7 +176,9 @@ public class AuthService : IAuthService
             ExpiresAtUtc = DateTime.UtcNow.Add(RefreshLifetime)
         }, cancellationToken);
 
-        return new LoginResponse(accessToken, accessExpiresAt, refreshToken, user.Email, user.Role.ToString());
+        return new AuthResult(
+            new LoginResponse(accessToken, accessExpiresAt, user.Email, user.Role.ToString()),
+            refreshToken);
     }
 
     public async Task ResendVerificationAsync(string email, CancellationToken cancellationToken = default)
