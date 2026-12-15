@@ -14,6 +14,7 @@ using backend.Api.Authorization;
 using System.Threading.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using backend.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -157,7 +158,11 @@ app.MapControllers();
 
 
 
-
+if (app.Environment.IsDevelopment())
+{
+    using var scope = app.Services.CreateScope();
+    await DevelopmentDataSeeder.SeedAsync(scope.ServiceProvider.GetRequiredService<AppDbContext>());
+}
 
 app.Run();
 
