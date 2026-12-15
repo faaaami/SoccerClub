@@ -33,4 +33,17 @@ public class AuthController : ControllerBase
 
         return Ok(ApiResponse<object>.Ok(null, "Registration successful. Check your email to verify your account."));
     }
+
+    [HttpGet("verify-email")]
+    public async Task<IActionResult> VerifyEmail([FromQuery] string? token, CancellationToken cancellationToken)
+    {
+        if (string.IsNullOrWhiteSpace(token))
+        {
+            throw new ValidationException("Verification token is required.");
+        }
+
+        await _authService.VerifyEmailAsync(token, cancellationToken);
+
+        return Ok(ApiResponse<object>.Ok(null, "Email verified. You can now log in."));
+    }
 }

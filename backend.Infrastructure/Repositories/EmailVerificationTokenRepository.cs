@@ -23,4 +23,11 @@ public class EmailVerificationTokenRepository : IEmailVerificationTokenRepositor
 
     public Task<EmailVerificationToken?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default) =>
         _db.EmailVerificationTokens.FirstOrDefaultAsync(t => t.TokenHash == tokenHash, cancellationToken);
+
+    // Saves changes to an existing token immediately.
+    public async Task UpdateAsync(EmailVerificationToken token, CancellationToken cancellationToken = default)
+    {
+        _db.EmailVerificationTokens.Update(token);
+        await _db.SaveChangesAsync(cancellationToken);
+    }
 }

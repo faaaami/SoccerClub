@@ -5,4 +5,5 @@ namespace backend.Application.Interfaces.Services;
 public interface IAuthService
 {
     Task RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default);
+    Task VerifyEmailAsync(string token, CancellationToken cancellationToken = default);
 }

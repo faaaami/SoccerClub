@@ -1,6 +1,5 @@
-using System.Security.Cryptography;
-using System.Text;
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Security;
 using backend.Application.DTOs.Auth;
 using backend.Application.Interfaces.Repositories;
 using backend.Application.Interfaces.Services;
@@ -52,11 +51,11 @@ public class AuthService : IAuthService
         await _users.AddAsync(user, cancellationToken);
 
         // The raw token goes only in the email. The database stores its SHA-256 hash.
-        var token = Convert.ToHexString(RandomNumberGenerator.GetBytes(32));
+        var token = TokenHelper.GenerateToken();
         await _tokens.AddAsync(new EmailVerificationToken
         {
             UserId = user.Id,
-            TokenHash = HashToken(token),
+            TokenHash = TokenHelper.HashToken(token),
             ExpiresAtUtc = DateTime.UtcNow.Add(VerificationLifetime)
         }, cancellationToken);
 
@@ -68,6 +67,36 @@ public class AuthService : IAuthService
             cancellationToken);
     }
 
-    public static string HashToken(string token) =>
-        Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(token)));
+    public async Task VerifyEmailAsync(string token, CancellationToken cancellationToken = default)
+    {
+        var storedToken = await _tokens.GetByTokenHashAsync(TokenHelper.HashToken(token), cancellationToken);
+
+        if (storedToken is null)
+        {
+            throw new ValidationException("Invalid verification link.");
+        }
+
+        if (storedToken.UsedAtUtc is not null)
+        {
+            throw new ValidationException("This verification link has already been used.");
+        }
+
+        if (storedToken.ExpiresAtUtc < DateTime.UtcNow)
+        {
+            throw new ValidationException("This verification link has expired. Request a new one.");
+        }
+
+        var user = await _users.GetByIdAsync(storedToken.UserId, cancellationToken)
+            ?? throw new NotFoundException("User not found.");
+
+        // Mark the user as verified first, then mark the token as used.
+        var now = DateTime.UtcNow;
+        user.IsEmailVerified = true;
+        user.EmailVerifiedAtUtc = now;
+        user.UpdatedAtUtc = now;
+        await _users.UpdateAsync(user, cancellationToken);
+
+        storedToken.UsedAtUtc = now;
+        await _tokens.UpdateAsync(storedToken, cancellationToken);
+    }
 }

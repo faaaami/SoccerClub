@@ -6,4 +6,5 @@ public interface IEmailVerificationTokenRepository
 {
     Task AddAsync(EmailVerificationToken token, CancellationToken cancellationToken = default);
     Task<EmailVerificationToken?> GetByTokenHashAsync(string tokenHash, CancellationToken cancellationToken = default);
+    Task UpdateAsync(EmailVerificationToken token, CancellationToken cancellationToken = default);
 }
