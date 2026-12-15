@@ -10,6 +10,7 @@ namespace backend.Application.Services;
 public class AuthService : IAuthService
 {
     private static readonly TimeSpan VerificationLifetime = TimeSpan.FromHours(24);
+    private readonly IJwtTokenService _jwtTokenService;
 
     // Move this to configuration later.
     private const string FrontendBaseUrl = "http://localhost:3000";
@@ -23,12 +24,14 @@ public class AuthService : IAuthService
         IUserRepository users,
         IEmailVerificationTokenRepository tokens,
         IPasswordHasher passwordHasher,
-        IEmailSender emailSender)
+        IEmailSender emailSender,
+        IJwtTokenService jwtTokenService)
     {
         _users = users;
         _tokens = tokens;
         _passwordHasher = passwordHasher;
         _emailSender = emailSender;
+        _jwtTokenService = jwtTokenService;
     }
 
     public async Task RegisterAsync(RegisterRequest request, CancellationToken cancellationToken = default)
@@ -98,5 +101,25 @@ public class AuthService : IAuthService
 
         storedToken.UsedAtUtc = now;
         await _tokens.UpdateAsync(storedToken, cancellationToken);
+    }
+    
+    public async Task<LoginResponse> LoginAsync(LoginRequest request, CancellationToken cancellationToken = default)
+    {
+        var email = request.Email.Trim().ToLowerInvariant();
+        var user = await _users.GetByEmailAsync(email, cancellationToken);
+
+        // Same message for an unknown email and a wrong password, so attackers can't tell which emails exist.
+        if (user is null || !_passwordHasher.Verify(request.Password, user.PasswordHash))
+        {
+            throw new UnauthorizedException("Invalid email or password.");
+        }
+
+        if (!user.IsActive)
+        {
+            throw new UnauthorizedException("This account is deactivated.");
+        }
+
+        var (token, expiresAt) = _jwtTokenService.CreateToken(user);
+        return new LoginResponse(token, expiresAt, user.Email, user.Role.ToString());
     }
 }
