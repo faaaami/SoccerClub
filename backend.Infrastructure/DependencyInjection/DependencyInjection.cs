@@ -25,6 +25,7 @@ public static class DependencyInjection
         services.AddScoped<IAdminDashboardRepository, AdminDashboardRepository>();
         services.AddScoped<IAdminGroundRepository, AdminGroundRepository>();
         services.AddScoped<IAdminBlockedSlotRepository, AdminBlockedSlotRepository>();
+        services.AddScoped<IAdminUserRepository, AdminUserRepository>();
         return services;
     }
 }
