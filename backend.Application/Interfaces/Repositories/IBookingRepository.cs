@@ -1,6 +1,17 @@
+using backend.Application.Common.Scheduling;
 using backend.Domain.Entities;
+using backend.Domain.Enums;
 
 namespace backend.Application.Interfaces.Repositories;
+
+// Filters for the admin bookings list. Null means "don't filter on this".
+public record AdminBookingFilter(
+    Guid? GroundId,
+    DateTime? FromUtc,
+    DateTime? ToUtc,
+    Guid? UserId,
+    BookingStatus? Status,
+    string? Search);
 
 public interface IBookingRepository
 {
@@ -10,7 +21,11 @@ public interface IBookingRepository
 
     Task<int> CountUpcomingConfirmedAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<Booking>> GetForUserAsync(Guid userId, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<Booking>> GetForAdminAsync(AdminBookingFilter filter, CancellationToken cancellationToken = default);
+    // Includes the ground and the customer.
     Task<Booking?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
+    // Confirmed bookings on the ground that overlap the range, ignoring the booking with excludeId.
+    Task<IReadOnlyList<TimeRange>> GetOverlappingConfirmedAsync(Guid groundId, DateTime startUtc, DateTime endUtc, Guid excludeId, CancellationToken cancellationToken = default);
 
     // Throws ConflictException if the database rejects a duplicate confirmed start time (a race that got past the checks).
     Task AddAsync(Booking booking, CancellationToken cancellationToken = default);
