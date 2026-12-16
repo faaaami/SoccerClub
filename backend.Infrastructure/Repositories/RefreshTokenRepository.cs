@@ -30,4 +30,10 @@ public class RefreshTokenRepository : IRefreshTokenRepository
         _db.RefreshTokens.Update(token);
         await _db.SaveChangesAsync(cancellationToken);
     }
+
+    // Revokes every active refresh token for the user in one statement.
+    public Task<int> RevokeAllForUserAsync(Guid userId, DateTime revokedAtUtc, CancellationToken cancellationToken = default) =>
+        _db.RefreshTokens
+            .Where(t => t.UserId == userId && t.RevokedAtUtc == null)
+            .ExecuteUpdateAsync(s => s.SetProperty(t => t.RevokedAtUtc, revokedAtUtc), cancellationToken);
 }
