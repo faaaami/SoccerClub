@@ -11,7 +11,7 @@ namespace backend.Application.Services;
 public class BookingService : IBookingService
 {
     private const int MaxUpcomingBookingsPerUser = 2;
-    private const int SlotStepMinutes = 30;
+    private const int SlotStepMinutes = 60;
 
     private readonly IGroundRepository _grounds;
     private readonly IScheduleRepository _schedule;
@@ -39,7 +39,7 @@ public class BookingService : IBookingService
 
         if (request.StartTime.Minute % SlotStepMinutes != 0 || request.StartTime.Second != 0)
         {
-            throw new ValidationException("Start time must be on the hour or half hour.");
+            throw new ValidationException("Start time must be on the hour.");
         }
 
         var ground = await _grounds.GetActiveByIdAsync(request.GroundId, cancellationToken)
