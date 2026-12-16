@@ -10,7 +10,7 @@ namespace backend.Application.Services;
 
 public class AdminBookingService : IAdminBookingService
 {
-    private const int SlotStepMinutes = 30;
+    private const int SlotStepMinutes = 60;
 
     private readonly IBookingRepository _bookings;
     private readonly IAdminBlockedSlotRepository _blocks;
@@ -76,7 +76,7 @@ public class AdminBookingService : IAdminBookingService
 
             if (request.StartTime.Minute % SlotStepMinutes != 0 || request.StartTime.Second != 0)
             {
-                throw new ValidationException("Start time must be on the hour or half hour.");
+                throw new ValidationException("Start time must be on the hour.");
             }
 
             var startUtc = UaeTime.ToUtc(request.Date, request.StartTime);

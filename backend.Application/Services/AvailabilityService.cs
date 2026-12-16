@@ -9,8 +9,8 @@ namespace backend.Application.Services;
 
 public class AvailabilityService : IAvailabilityService
 {
-    // A new slot can start every 30 minutes.
-    private const int StepMinutes = 30;
+    // A new slot can start every hour.
+    private const int StepMinutes = 60;
 
     private readonly IGroundRepository _grounds;
     private readonly IScheduleRepository _schedule;
