@@ -49,9 +49,11 @@ public class AvailabilityService : IAvailabilityService
         {
             var end = start.AddMinutes(durationMinutes);
 
-            var status = bookings.Any(b => Overlaps(b, start, end))
+            // Only a slot that starts exactly when a booking starts is "Booked".
+            // Other start times that overlap a booking (or a block) are unavailable.
+            var status = bookings.Any(b => b.Start == start)
                 ? SlotStatus.Booked
-                : blocks.Any(b => Overlaps(b, start, end))
+                : bookings.Any(b => Overlaps(b, start, end)) || blocks.Any(b => Overlaps(b, start, end))
                     ? SlotStatus.Blocked
                     : SlotStatus.Free;
 
