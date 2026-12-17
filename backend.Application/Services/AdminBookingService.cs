@@ -1,4 +1,5 @@
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Paging;
 using backend.Application.Common.Scheduling;
 using backend.Application.DTOs.Admin.Bookings;
 using backend.Application.Interfaces.Repositories;
@@ -25,6 +26,25 @@ public class AdminBookingService : IAdminBookingService
 
     public async Task<IReadOnlyList<AdminBookingResponse>> ListAsync(Guid? groundId, DateOnly? date, Guid? userId, string? status, string? search, CancellationToken cancellationToken = default)
     {
+        var filter = BuildFilter(groundId, date, userId, status, search);
+        var rows = await _bookings.GetForAdminAsync(filter, cancellationToken);
+
+        var nowUtc = DateTime.UtcNow;
+        return rows.Select(b => ToResponse(b, nowUtc)).ToList();
+    }
+
+    public async Task<PagedResult<AdminBookingResponse>> ListPageAsync(Guid? groundId, DateOnly? date, Guid? userId, string? status, string? search, PageRequest page, CancellationToken cancellationToken = default)
+    {
+        var filter = BuildFilter(groundId, date, userId, status, search);
+        var rows = await _bookings.GetForAdminPageAsync(filter, page, cancellationToken);
+
+        var nowUtc = DateTime.UtcNow;
+        return rows.Map(b => ToResponse(b, nowUtc));
+    }
+
+    // Checks the query values and turns the UAE date into a UTC range.
+    private static AdminBookingFilter BuildFilter(Guid? groundId, DateOnly? date, Guid? userId, string? status, string? search)
+    {
         BookingStatus? parsedStatus = null;
         if (!string.IsNullOrWhiteSpace(status))
         {
@@ -43,11 +63,7 @@ public class AdminBookingService : IAdminBookingService
             to = UaeTime.ToUtc(day.AddDays(1), TimeOnly.MinValue);
         }
 
-        var filter = new AdminBookingFilter(groundId, from, to, userId, parsedStatus, search);
-        var rows = await _bookings.GetForAdminAsync(filter, cancellationToken);
-
-        var nowUtc = DateTime.UtcNow;
-        return rows.Select(b => ToResponse(b, nowUtc)).ToList();
+        return new AdminBookingFilter(groundId, from, to, userId, parsedStatus, search);
     }
 
     public async Task<AdminBookingResponse> GetAsync(Guid id, CancellationToken cancellationToken = default)

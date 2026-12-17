@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using backend.Domain.Entities;
 
 namespace backend.Application.Interfaces.Repositories;
@@ -9,7 +10,8 @@ public record AdminUserFilter(string? Search, backend.Domain.Enums.UserRole? Rol
 
 public interface IAdminUserRepository
 {
-    Task<IReadOnlyList<AdminUserRow>> SearchAsync(AdminUserFilter filter, CancellationToken cancellationToken = default);
+    // Ordered by name, then Id so the order is unique across pages.
+    Task<PagedResult<AdminUserRow>> SearchAsync(AdminUserFilter filter, PageRequest page, CancellationToken cancellationToken = default);
     Task<AdminUserRow?> GetRowAsync(Guid id, CancellationToken cancellationToken = default);
 
     // True if the user has any booking (as customer or as the admin who cancelled it) or created a block.

@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using backend.Application.DTOs.Admin.Grounds;
 using backend.Domain.Entities;
 using backend.Domain.Enums;
@@ -6,7 +7,9 @@ namespace backend.Application.Interfaces.Repositories;
 
 public interface IAdminGroundRepository
 {
-    Task<IReadOnlyList<AdminGroundRow>> SearchAsync(string? search, UaeEmirate? emirate, bool? active, CancellationToken cancellationToken = default);
+    Task<PagedResult<AdminGroundRow>> SearchAsync(string? search, UaeEmirate? emirate, bool? active, PageRequest page, CancellationToken cancellationToken = default);
+    // Every ground, id and name only, ordered by name. Small enough to send whole.
+    Task<IReadOnlyList<AdminGroundOption>> GetOptionsAsync(CancellationToken cancellationToken = default);
 
     // Tracked, with photos loaded, so it can be changed and saved.
     Task<Ground?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);

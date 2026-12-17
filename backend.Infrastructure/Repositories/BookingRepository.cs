@@ -1,4 +1,5 @@
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Paging;
 using backend.Application.Common.Scheduling;
 using backend.Application.Interfaces.Repositories;
 using backend.Domain.Entities;
@@ -34,14 +35,31 @@ public class BookingRepository : IBookingRepository
             && b.SlotEndUtc > nowUtc,
             cancellationToken);
 
-    public async Task<IReadOnlyList<Booking>> GetForUserAsync(Guid userId, CancellationToken cancellationToken = default) =>
-        await _db.Bookings
+    public Task<PagedResult<Booking>> GetForUserPageAsync(Guid userId, bool upcoming, DateTime nowUtc, PageRequest page, CancellationToken cancellationToken = default)
+    {
+        var query = _db.Bookings
             .AsNoTracking()
             .Include(b => b.Ground)
-            .Where(b => b.UserId == userId)
-            .ToListAsync(cancellationToken);
+            .Where(b => b.UserId == userId);
 
-    public async Task<IReadOnlyList<Booking>> GetForAdminAsync(AdminBookingFilter filter, CancellationToken cancellationToken = default)
+        // Same rule as BookingService.IsUpcoming, written so the database can filter.
+        query = upcoming
+            ? query.Where(b => b.Status == BookingStatus.Confirmed && b.SlotEndUtc > nowUtc)
+                .OrderBy(b => b.SlotStartUtc).ThenBy(b => b.Id)
+            : query.Where(b => b.Status != BookingStatus.Confirmed || b.SlotEndUtc <= nowUtc)
+                .OrderByDescending(b => b.SlotStartUtc).ThenBy(b => b.Id);
+
+        return query.ToPagedResultAsync(page, cancellationToken);
+    }
+
+    public async Task<IReadOnlyList<Booking>> GetForAdminAsync(AdminBookingFilter filter, CancellationToken cancellationToken = default) =>
+        await AdminQuery(filter).ToListAsync(cancellationToken);
+
+    public Task<PagedResult<Booking>> GetForAdminPageAsync(AdminBookingFilter filter, PageRequest page, CancellationToken cancellationToken = default) =>
+        AdminQuery(filter).ToPagedResultAsync(page, cancellationToken);
+
+    // The filtered, ordered admin list. Shared by the full list and the paged list.
+    private IQueryable<Booking> AdminQuery(AdminBookingFilter filter)
     {
         var query = _db.Bookings
             .AsNoTracking()
@@ -80,7 +98,7 @@ public class BookingRepository : IBookingRepository
             query = query.Where(b => b.User.FullName.ToLower().Contains(term) || b.User.Email.ToLower().Contains(term));
         }
 
-        return await query.OrderBy(b => b.SlotStartUtc).ToListAsync(cancellationToken);
+        return query.OrderBy(b => b.SlotStartUtc).ThenBy(b => b.Id);
     }
 
     public Task<Booking?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>

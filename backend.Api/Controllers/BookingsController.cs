@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using System.Security.Claims;
 using backend.Application.Common.Exceptions;
 using backend.Application.Common.Responses;
@@ -28,12 +29,17 @@ public class BookingsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, ApiResponse<BookingResponse>.Ok(booking, "Booking confirmed."));
     }
 
+    // GET /api/bookings/mine?scope=upcoming&page=1&pageSize=10
     [HttpGet("mine")]
-    public async Task<IActionResult> GetMine([FromQuery] string scope = "upcoming", CancellationToken cancellationToken = default)
+    public async Task<IActionResult> GetMine(
+        [FromQuery] string scope = "upcoming",
+        [FromQuery] int? page = null,
+        [FromQuery] int? pageSize = null,
+        CancellationToken cancellationToken = default)
     {
-        var bookings = await _bookingService.GetMineAsync(CurrentUserId(), scope, cancellationToken);
+        var bookings = await _bookingService.GetMineAsync(CurrentUserId(), scope, new PageRequest(page, pageSize), cancellationToken);
 
-        return Ok(ApiResponse<IReadOnlyList<BookingResponse>>.Ok(bookings, "Bookings loaded."));
+        return Ok(ApiResponse<PagedResult<BookingResponse>>.Ok(bookings, "Bookings loaded."));
     }
 
     [HttpPost("{id:guid}/cancel")]

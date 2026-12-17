@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using System.Security.Claims;
 using backend.Application.Common.Responses;
 using backend.Application.DTOs.Admin.Users;
@@ -25,6 +26,8 @@ public class AdminUsersController : ControllerBase
         [FromQuery] string? role,
         [FromQuery] string? verified,
         [FromQuery] string? active,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken)
     {
         if (!TryParseOptionalBool(verified, out var isVerified) || !TryParseOptionalBool(active, out var isActive))
@@ -32,8 +35,8 @@ public class AdminUsersController : ControllerBase
             return BadRequest(ApiResponse<object>.Fail("'verified' and 'active' must be true or false."));
         }
 
-        var users = await _users.ListAsync(search, role, isVerified, isActive, cancellationToken);
-        return Ok(ApiResponse<IReadOnlyList<AdminUserResponse>>.Ok(users, "Users loaded."));
+        var users = await _users.ListAsync(search, role, isVerified, isActive, new PageRequest(page, pageSize), cancellationToken);
+        return Ok(ApiResponse<PagedResult<AdminUserResponse>>.Ok(users, "Users loaded."));
     }
 
     [HttpGet("{id:guid}")]

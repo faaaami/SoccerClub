@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using backend.Application.Interfaces.Repositories;
 using backend.Domain.Entities;
 using backend.Domain.Enums;
@@ -15,7 +16,7 @@ public class AdminUserRepository : IAdminUserRepository
         _db = db;
     }
 
-    public async Task<IReadOnlyList<AdminUserRow>> SearchAsync(AdminUserFilter filter, CancellationToken cancellationToken = default)
+    public Task<PagedResult<AdminUserRow>> SearchAsync(AdminUserFilter filter, PageRequest page, CancellationToken cancellationToken = default)
     {
         var query = _db.Users.AsNoTracking().AsQueryable();
 
@@ -40,10 +41,12 @@ public class AdminUserRepository : IAdminUserRepository
             query = query.Where(u => u.IsActive == active);
         }
 
-        return await query
+        // The booking count is a sub-query per row, so it only runs for the rows on this page.
+        return query
             .OrderBy(u => u.FullName)
+            .ThenBy(u => u.Id)
             .Select(u => new AdminUserRow(u, _db.Bookings.Count(b => b.UserId == u.Id)))
-            .ToListAsync(cancellationToken);
+            .ToPagedResultAsync(page, cancellationToken);
     }
 
     public async Task<AdminUserRow?> GetRowAsync(Guid id, CancellationToken cancellationToken = default)

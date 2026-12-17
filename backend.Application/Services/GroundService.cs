@@ -1,4 +1,5 @@
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Paging;
 using backend.Application.DTOs.Grounds;
 using backend.Application.Interfaces.Repositories;
 using backend.Application.Interfaces.Services;
@@ -15,19 +16,30 @@ public class GroundService : IGroundService
         _grounds = grounds;
     }
 
-    public async Task<IReadOnlyList<GroundSummaryResponse>> GetGroundsAsync(UaeEmirate? emirate, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<GroundSummaryResponse>> GetGroundsAsync(UaeEmirate? emirate, string? search, PageRequest page, CancellationToken cancellationToken = default)
     {
-        var grounds = await _grounds.GetActiveAsync(emirate, cancellationToken);
+        var rows = await _grounds.GetActivePageAsync(emirate, search, page, cancellationToken);
 
-        return grounds
-            .Select(g => new GroundSummaryResponse(
-                g.Id,
-                g.Name,
-                g.Emirate.ToString(),
-                g.Address,
-                g.HourlyRate,
-                g.Photos.FirstOrDefault()?.ImageUrl))
+        return rows.Map(g => new GroundSummaryResponse(
+            g.Id,
+            g.Name,
+            g.Emirate.ToString(),
+            g.Address,
+            g.HourlyRate,
+            g.PrimaryPhotoUrl));
+    }
+
+    public async Task<GroundStatsResponse> GetStatsAsync(CancellationToken cancellationToken = default)
+    {
+        var stats = await _grounds.GetActiveStatsAsync(cancellationToken);
+
+        // Same order as the UaeEmirate enum, which is the order the site lists emirates in.
+        var emirates = stats.Emirates
+            .OrderBy(e => e.Emirate)
+            .Select(e => new EmirateGroundCount(e.Emirate.ToString(), e.Count))
             .ToList();
+
+        return new GroundStatsResponse(stats.TotalGrounds, stats.LowestHourlyRate, emirates);
     }
 
     public async Task<GroundDetailResponse> GetGroundAsync(Guid id, CancellationToken cancellationToken = default)
