@@ -1,4 +1,5 @@
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Paging;
 using backend.Application.Common.Scheduling;
 using backend.Application.DTOs.Bookings;
 using backend.Application.Interfaces.Repositories;
@@ -114,7 +115,7 @@ public class BookingService : IBookingService
         }, cancellationToken);
     }
 
-    public async Task<IReadOnlyList<BookingResponse>> GetMineAsync(Guid userId, string scope, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<BookingResponse>> GetMineAsync(Guid userId, string scope, PageRequest page, CancellationToken cancellationToken = default)
     {
         var upcomingScope = scope switch
         {
@@ -124,16 +125,9 @@ public class BookingService : IBookingService
         };
 
         var nowUtc = DateTime.UtcNow;
-        var all = await _bookings.GetForUserAsync(userId, cancellationToken);
+        var bookings = await _bookings.GetForUserPageAsync(userId, upcomingScope, nowUtc, page, cancellationToken);
 
-        var filtered = all.Where(b => IsUpcoming(b, nowUtc) == upcomingScope);
-
-        // Upcoming shows the soonest first; past shows the most recent first.
-        var ordered = upcomingScope
-            ? filtered.OrderBy(b => b.SlotStartUtc)
-            : filtered.OrderByDescending(b => b.SlotStartUtc);
-
-        return ordered.Select(b => ToResponse(b, b.Ground.Name, nowUtc)).ToList();
+        return bookings.Map(b => ToResponse(b, b.Ground.Name, nowUtc));
     }
 
     public async Task<BookingResponse> CancelAsync(Guid userId, Guid bookingId, CancellationToken cancellationToken = default)

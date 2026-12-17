@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using backend.Application.Common.Exceptions;
 using backend.Application.Common.Scheduling;
 using backend.Application.DTOs.Admin.Grounds;
@@ -22,17 +23,21 @@ public class AdminGroundService : IAdminGroundService
         _grounds = grounds;
     }
 
-    public async Task<IReadOnlyList<AdminGroundSummary>> SearchAsync(string? search, string? emirate, string? active, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<AdminGroundSummary>> SearchAsync(string? search, string? emirate, string? active, PageRequest page, CancellationToken cancellationToken = default)
     {
         var rows = await _grounds.SearchAsync(
             string.IsNullOrWhiteSpace(search) ? null : search.Trim(),
             ParseEmirate(emirate),
             ParseActive(active),
+            page,
             cancellationToken);
 
-        return rows.Select(r => new AdminGroundSummary(
-            r.Id, r.Name, r.Address, r.Emirate.ToString(), r.HourlyRate, r.IsActive, r.PhotoCount, r.HasBookings)).ToList();
+        return rows.Map(r => new AdminGroundSummary(
+            r.Id, r.Name, r.Address, r.Emirate.ToString(), r.HourlyRate, r.IsActive, r.PhotoCount, r.HasBookings));
     }
+
+    public Task<IReadOnlyList<AdminGroundOption>> GetOptionsAsync(CancellationToken cancellationToken = default) =>
+        _grounds.GetOptionsAsync(cancellationToken);
 
     public async Task<AdminGroundDetail> GetAsync(Guid id, CancellationToken cancellationToken = default) =>
         await ToDetailAsync(await RequireGroundAsync(id, cancellationToken), cancellationToken);

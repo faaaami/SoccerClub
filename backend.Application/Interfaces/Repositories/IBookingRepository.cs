@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using backend.Application.Common.Scheduling;
 using backend.Domain.Entities;
 using backend.Domain.Enums;
@@ -20,8 +21,13 @@ public interface IBookingRepository
     Task LockGroundAsync(Guid groundId, CancellationToken cancellationToken = default);
 
     Task<int> CountUpcomingConfirmedAsync(Guid userId, DateTime nowUtc, CancellationToken cancellationToken = default);
-    Task<IReadOnlyList<Booking>> GetForUserAsync(Guid userId, CancellationToken cancellationToken = default);
+    // Upcoming = confirmed and not finished yet (soonest first). Past = everything else (most recent first).
+    // Includes the ground.
+    Task<PagedResult<Booking>> GetForUserPageAsync(Guid userId, bool upcoming, DateTime nowUtc, PageRequest page, CancellationToken cancellationToken = default);
+    // Every matching booking, in time order. Includes the ground and the customer.
     Task<IReadOnlyList<Booking>> GetForAdminAsync(AdminBookingFilter filter, CancellationToken cancellationToken = default);
+    // One page of the same list.
+    Task<PagedResult<Booking>> GetForAdminPageAsync(AdminBookingFilter filter, PageRequest page, CancellationToken cancellationToken = default);
     // Includes the ground and the customer.
     Task<Booking?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     // Confirmed bookings on the ground that overlap the range, ignoring the booking with excludeId.

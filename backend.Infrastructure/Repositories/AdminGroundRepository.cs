@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using backend.Application.Common.Exceptions;
 using backend.Application.DTOs.Admin.Grounds;
 using backend.Application.Interfaces.Repositories;
@@ -18,7 +19,7 @@ public class AdminGroundRepository : IAdminGroundRepository
         _db = db;
     }
 
-    public async Task<IReadOnlyList<AdminGroundRow>> SearchAsync(string? search, UaeEmirate? emirate, bool? active, CancellationToken cancellationToken = default)
+    public Task<PagedResult<AdminGroundRow>> SearchAsync(string? search, UaeEmirate? emirate, bool? active, PageRequest page, CancellationToken cancellationToken = default)
     {
         IQueryable<Ground> query = _db.Grounds.AsNoTracking();
 
@@ -38,8 +39,9 @@ public class AdminGroundRepository : IAdminGroundRepository
             query = query.Where(g => g.IsActive == active.Value);
         }
 
-        return await query
+        return query
             .OrderBy(g => g.Name)
+            .ThenBy(g => g.Id)
             .Select(g => new AdminGroundRow(
                 g.Id,
                 g.Name,
@@ -49,8 +51,16 @@ public class AdminGroundRepository : IAdminGroundRepository
                 g.IsActive,
                 g.Photos.Count(),
                 g.Bookings.Any()))
-            .ToListAsync(cancellationToken);
+            .ToPagedResultAsync(page, cancellationToken);
     }
+
+    public async Task<IReadOnlyList<AdminGroundOption>> GetOptionsAsync(CancellationToken cancellationToken = default) =>
+        await _db.Grounds
+            .AsNoTracking()
+            .OrderBy(g => g.Name)
+            .ThenBy(g => g.Id)
+            .Select(g => new AdminGroundOption(g.Id, g.Name, g.IsActive))
+            .ToListAsync(cancellationToken);
 
     public Task<Ground?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default) =>
         _db.Grounds

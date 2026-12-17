@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using backend.Application.Common.Responses;
 using backend.Application.DTOs.Admin.Grounds;
 using backend.Application.Interfaces.Services;
@@ -23,11 +24,23 @@ public class AdminGroundsController : ControllerBase
         [FromQuery] string? search,
         [FromQuery] string? emirate,
         [FromQuery] string? active,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken)
     {
-        var grounds = await _grounds.SearchAsync(search, emirate, active, cancellationToken);
+        var grounds = await _grounds.SearchAsync(search, emirate, active, new PageRequest(page, pageSize), cancellationToken);
 
-        return Ok(ApiResponse<IReadOnlyList<AdminGroundSummary>>.Ok(grounds, "Grounds loaded."));
+        return Ok(ApiResponse<PagedResult<AdminGroundSummary>>.Ok(grounds, "Grounds loaded."));
+    }
+
+    // Id and name of every ground, for dropdowns (bookings filter, blocked slots).
+    // Not paged: a dropdown needs them all, and each row is tiny.
+    [HttpGet("options")]
+    public async Task<IActionResult> Options(CancellationToken cancellationToken)
+    {
+        var options = await _grounds.GetOptionsAsync(cancellationToken);
+
+        return Ok(ApiResponse<IReadOnlyList<AdminGroundOption>>.Ok(options, "Ground options loaded."));
     }
 
     [HttpGet("{id:guid}")]

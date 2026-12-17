@@ -1,10 +1,12 @@
+using backend.Application.Common.Paging;
 using backend.Application.DTOs.Admin.Grounds;
 
 namespace backend.Application.Interfaces.Services;
 
 public interface IAdminGroundService
 {
-    Task<IReadOnlyList<AdminGroundSummary>> SearchAsync(string? search, string? emirate, string? active, CancellationToken cancellationToken = default);
+    Task<PagedResult<AdminGroundSummary>> SearchAsync(string? search, string? emirate, string? active, PageRequest page, CancellationToken cancellationToken = default);
+    Task<IReadOnlyList<AdminGroundOption>> GetOptionsAsync(CancellationToken cancellationToken = default);
     Task<AdminGroundDetail> GetAsync(Guid id, CancellationToken cancellationToken = default);
     Task<AdminGroundDetail> CreateAsync(GroundDetailsRequest request, CancellationToken cancellationToken = default);
     Task<AdminGroundDetail> UpdateAsync(Guid id, GroundDetailsRequest request, CancellationToken cancellationToken = default);

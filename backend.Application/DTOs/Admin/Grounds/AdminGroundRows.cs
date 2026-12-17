@@ -13,4 +13,7 @@ public record AdminGroundRow(
     bool HasBookings
 );
 
+// Just enough to fill a "choose a ground" dropdown.
+public record AdminGroundOption(Guid Id, string Name, bool IsActive);
+
 public record BlockRow(Guid Id, DateTime StartUtc, DateTime EndUtc, string? Reason);

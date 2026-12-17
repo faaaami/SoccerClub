@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using System.Security.Claims;
 using backend.Application.Common.Responses;
 using backend.Application.DTOs.Admin.Bookings;
@@ -26,6 +27,8 @@ public class AdminBookingsController : ControllerBase
         [FromQuery] Guid? userId,
         [FromQuery] string? status,
         [FromQuery] string? search,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
         CancellationToken cancellationToken)
     {
         DateOnly? day = null;
@@ -38,8 +41,8 @@ public class AdminBookingsController : ControllerBase
             day = parsed;
         }
 
-        var rows = await _bookings.ListAsync(groundId, day, userId, status, search, cancellationToken);
-        return Ok(ApiResponse<IReadOnlyList<AdminBookingResponse>>.Ok(rows, "Bookings loaded."));
+        var rows = await _bookings.ListPageAsync(groundId, day, userId, status, search, new PageRequest(page, pageSize), cancellationToken);
+        return Ok(ApiResponse<PagedResult<AdminBookingResponse>>.Ok(rows, "Bookings loaded."));
     }
 
     [HttpGet("{id:guid}")]

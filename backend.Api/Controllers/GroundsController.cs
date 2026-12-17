@@ -1,4 +1,5 @@
 using System.Globalization;
+using backend.Application.Common.Paging;
 using backend.Application.Common.Responses;
 using backend.Application.DTOs.Availability;
 using backend.Application.DTOs.Grounds;
@@ -22,8 +23,14 @@ public class GroundsController : ControllerBase
         _availabilityService = availabilityService;
     }
 
+    // GET /api/grounds?emirate=Dubai&search=nahda&page=1&pageSize=12
     [HttpGet]
-    public async Task<IActionResult> GetGrounds([FromQuery] string? emirate, CancellationToken cancellationToken)
+    public async Task<IActionResult> GetGrounds(
+        [FromQuery] string? emirate,
+        [FromQuery] string? search,
+        [FromQuery] int? page,
+        [FromQuery] int? pageSize,
+        CancellationToken cancellationToken)
     {
         UaeEmirate? filter = null;
 
@@ -37,9 +44,18 @@ public class GroundsController : ControllerBase
             filter = parsed;
         }
 
-        var grounds = await _groundService.GetGroundsAsync(filter, cancellationToken);
+        var grounds = await _groundService.GetGroundsAsync(filter, search, new PageRequest(page, pageSize), cancellationToken);
 
-        return Ok(ApiResponse<IReadOnlyList<GroundSummaryResponse>>.Ok(grounds, "Grounds loaded."));
+        return Ok(ApiResponse<PagedResult<GroundSummaryResponse>>.Ok(grounds, "Grounds loaded."));
+    }
+
+    // Totals for the landing page: ground count, lowest price and grounds per emirate.
+    [HttpGet("stats")]
+    public async Task<IActionResult> GetStats(CancellationToken cancellationToken)
+    {
+        var stats = await _groundService.GetStatsAsync(cancellationToken);
+
+        return Ok(ApiResponse<GroundStatsResponse>.Ok(stats, "Ground stats loaded."));
     }
 
     // A malformed ID doesn't match this route, so it returns 404.

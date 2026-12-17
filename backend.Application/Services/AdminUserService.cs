@@ -1,3 +1,4 @@
+using backend.Application.Common.Paging;
 using System.Text.RegularExpressions;
 using backend.Application.Common.Exceptions;
 using backend.Application.DTOs.Admin.Users;
@@ -44,11 +45,11 @@ public class AdminUserService : IAdminUserService
         _transactions = transactions;
     }
 
-    public async Task<IReadOnlyList<AdminUserResponse>> ListAsync(string? search, string? role, bool? verified, bool? active, CancellationToken cancellationToken = default)
+    public async Task<PagedResult<AdminUserResponse>> ListAsync(string? search, string? role, bool? verified, bool? active, PageRequest page, CancellationToken cancellationToken = default)
     {
         var filter = new AdminUserFilter(search, ParseRole(role), verified, active);
-        var rows = await _admins.SearchAsync(filter, cancellationToken);
-        return rows.Select(ToResponse).ToList();
+        var rows = await _admins.SearchAsync(filter, page, cancellationToken);
+        return rows.Map(ToResponse);
     }
 
     public async Task<AdminUserDetailResponse> GetAsync(Guid id, CancellationToken cancellationToken = default)
