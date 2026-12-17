@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Globalization;
 using backend.Application.Common.Exceptions;
 using backend.Application.Common.Responses;
@@ -10,7 +11,8 @@ using ValidationException = backend.Application.Common.Exceptions.ValidationExce
 namespace backend.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/dashboard")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/admin/dashboard")]
 [Authorize(Policy = "AdminOnly")]
 public class AdminDashboardController : ControllerBase
 {

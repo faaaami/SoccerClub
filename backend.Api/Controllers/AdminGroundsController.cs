@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using backend.Application.Common.Paging;
 using backend.Application.Common.Responses;
 using backend.Application.DTOs.Admin.Grounds;
@@ -8,7 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace backend.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/grounds")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/admin/grounds")]
 [Authorize(Policy = "AdminOnly")]
 public class AdminGroundsController : ControllerBase
 {

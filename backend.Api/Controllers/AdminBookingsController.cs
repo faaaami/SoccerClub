@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using backend.Application.Common.Paging;
 using System.Security.Claims;
 using backend.Application.Common.Responses;
@@ -9,7 +10,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace backend.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/bookings")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/admin/bookings")]
 [Authorize(Policy = "AdminOnly")]
 public class AdminBookingsController : ControllerBase
 {
