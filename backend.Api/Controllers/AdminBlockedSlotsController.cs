@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Security.Claims;
 using backend.Application.Common.Responses;
 using backend.Application.DTOs.Admin.BlockedSlots;
@@ -8,7 +9,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace backend.Api.Controllers;
 
 [ApiController]
-[Route("api/admin/blocked-slots")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/admin/blocked-slots")]
 [Authorize(Policy = "AdminOnly")]
 public class AdminBlockedSlotsController : ControllerBase
 {

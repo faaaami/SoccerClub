@@ -14,6 +14,7 @@ using backend.Api.Authorization;
 using System.Threading.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 using Microsoft.OpenApi;
+using Asp.Versioning;
 using backend.Infrastructure.Persistence;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -22,13 +23,35 @@ var builder = WebApplication.CreateBuilder(args);
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
 builder.Services.AddOpenApi();
 builder.Services.AddControllers();
+
+// API versioning: the version is part of the URL, e.g. /api/v1/grounds.
+// Requests without a version get a 404 instead of silently using v1.
+builder.Services.AddApiVersioning(options =>
+{
+    options.DefaultApiVersion = new ApiVersion(1, 0);
+    options.AssumeDefaultVersionWhenUnspecified = false;
+    options.ReportApiVersions = true;
+    options.ApiVersionReader = new UrlSegmentApiVersionReader();
+})
+.AddApiExplorer(options =>
+{
+    // Groups endpoints by version for Swagger, e.g. "v1".
+    options.GroupNameFormat = "'v'VVV";
+    options.SubstituteApiVersionInUrl = true;
+});
+
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen(options =>
 {
+    options.SwaggerDoc("v1", new OpenApiInfo { Title = "Soccer Club API", Version = "v1" });
+
+    // Each Swagger document only lists the endpoints for its own version.
+    options.DocInclusionPredicate((documentName, description) => description.GroupName == documentName);
+
     options.AddSecurityDefinition("Bearer", new OpenApiSecurityScheme
     {
         Name = "Authorization",
-        Description = "Paste the accessToken from /api/auth/login. Swagger adds the 'Bearer ' prefix.",
+        Description = "Paste the accessToken from /api/v1/auth/login. Swagger adds the 'Bearer ' prefix.",
         In = ParameterLocation.Header,
         Type = SecuritySchemeType.Http,
         Scheme = "bearer",

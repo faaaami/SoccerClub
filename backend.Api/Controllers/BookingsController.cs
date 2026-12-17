@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using backend.Application.Common.Paging;
 using System.Security.Claims;
 using backend.Application.Common.Exceptions;
@@ -10,7 +11,8 @@ using Microsoft.AspNetCore.Mvc;
 namespace backend.Api.Controllers;
 
 [ApiController]
-[Route("api/bookings")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/bookings")]
 [Authorize(Policy = "VerifiedUser")]
 public class BookingsController : ControllerBase
 {
@@ -29,7 +31,7 @@ public class BookingsController : ControllerBase
         return StatusCode(StatusCodes.Status201Created, ApiResponse<BookingResponse>.Ok(booking, "Booking confirmed."));
     }
 
-    // GET /api/bookings/mine?scope=upcoming&page=1&pageSize=10
+    // GET /api/v1/bookings/mine?scope=upcoming&page=1&pageSize=10
     [HttpGet("mine")]
     public async Task<IActionResult> GetMine(
         [FromQuery] string scope = "upcoming",

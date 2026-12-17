@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using backend.Application.Common.Responses;
 using backend.Infrastructure.Persistence;
 using Microsoft.AspNetCore.Mvc;
@@ -5,6 +6,7 @@ using Microsoft.AspNetCore.Mvc;
 namespace backend.Api.Controllers;
 
 [ApiController]
+[ApiVersionNeutral]
 [Route("api/[controller]")]
 public class HealthController : ControllerBase
 {

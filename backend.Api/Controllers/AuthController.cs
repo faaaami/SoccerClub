@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Security.Claims;
 using backend.Application.Common.Exceptions;
 using backend.Application.Common.Responses;
@@ -13,7 +14,8 @@ using ValidationException = backend.Application.Common.Exceptions.ValidationExce
 namespace backend.Api.Controllers;
 
 [ApiController]
-[Route("api/auth")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/auth")]
 public class AuthController : ControllerBase
 {
     private readonly IAuthService _authService;
@@ -22,7 +24,7 @@ public class AuthController : ControllerBase
     private readonly IWebHostEnvironment _environment;
 
     private const string RefreshCookieName = "refreshToken";
-    private const string RefreshCookiePath = "/api/auth";
+    private const string RefreshCookiePath = "/api/v1/auth";
     private static readonly TimeSpan RefreshCookieLifetime = TimeSpan.FromDays(30);
     private readonly IValidator<ResendVerificationRequest> _resendValidator;
 

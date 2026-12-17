@@ -1,3 +1,4 @@
+using Asp.Versioning;
 using System.Globalization;
 using backend.Application.Common.Paging;
 using backend.Application.Common.Responses;
@@ -11,7 +12,8 @@ using ValidationException = backend.Application.Common.Exceptions.ValidationExce
 namespace backend.Api.Controllers;
 
 [ApiController]
-[Route("api/grounds")]
+[ApiVersion("1.0")]
+[Route("api/v{version:apiVersion}/grounds")]
 public class GroundsController : ControllerBase
 {
     private readonly IGroundService _groundService;
@@ -23,7 +25,7 @@ public class GroundsController : ControllerBase
         _availabilityService = availabilityService;
     }
 
-    // GET /api/grounds?emirate=Dubai&search=nahda&page=1&pageSize=12
+    // GET /api/v1/grounds?emirate=Dubai&search=nahda&page=1&pageSize=12
     [HttpGet]
     public async Task<IActionResult> GetGrounds(
         [FromQuery] string? emirate,
