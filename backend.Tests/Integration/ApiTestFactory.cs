@@ -1,6 +1,9 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
-using Microsoft.Extensions.Configuration;
+using backend.Infrastructure.Persistence;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
 using Npgsql;
 
 namespace backend.Tests.Integration;
@@ -25,6 +28,18 @@ public class ApiTestFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Audience", "SoccerClub.Client");
         builder.UseSetting("Jwt:Key", "integration-tests-only-key-do-not-use-in-production-0123456789");
         builder.UseSetting("Jwt:ExpiresMinutes", "15");
+    }
+
+    // Builds the app once per factory, then brings the test database schema up to date.
+    // The name check in ReadConnectionString has already run, so this only ever touches a *_tests database.
+    protected override IHost CreateHost(IHostBuilder builder)
+    {
+        var host = base.CreateHost(builder);
+
+        using var scope = host.Services.CreateScope();
+        scope.ServiceProvider.GetRequiredService<AppDbContext>().Database.Migrate();
+
+        return host;
     }
 
     private static string ReadConnectionString()

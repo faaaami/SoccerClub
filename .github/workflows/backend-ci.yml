@@ -13,6 +13,24 @@ concurrency:
 jobs:
   build-and-test:
     runs-on: ubuntu-latest
+
+    # A throwaway Postgres for the integration tests. It only exists while this job runs.
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: soccerclub
+          POSTGRES_PASSWORD: ci-only-password
+          POSTGRES_DB: soccerclub_tests
+        ports:
+          - 5432:5432
+        # Wait until Postgres accepts connections before the steps start.
+        options: >-
+          --health-cmd "pg_isready -U soccerclub -d soccerclub_tests"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+
     steps:
       - name: Get the code
         uses: actions/checkout@v4
@@ -30,3 +48,6 @@ jobs:
 
       - name: Test
         run: dotnet test backend.slnx --no-build
+        env:
+          # The test factory applies the EF migrations to this database before the tests run.
+          TEST_DB_CONNECTION: Host=localhost;Port=5432;Database=soccerclub_tests;Username=soccerclub;Password=ci-only-password
