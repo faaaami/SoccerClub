@@ -1,0 +1,21 @@
+# Files Docker never copies into the build. This keeps secrets out of the image,
+# keeps local build output from mixing with the container build, and makes builds faster.
+
+# Secrets and local settings
+.env
+.env.*
+
+# Build output (the container builds its own)
+**/bin/
+**/obj/
+
+# Not needed to run the API
+backend.Tests/
+.git/
+.github/
+.idea/
+**/.DS_Store
+*.md
+docker-compose.yml
+Dockerfile
+.dockerignore
