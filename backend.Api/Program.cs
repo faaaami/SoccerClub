@@ -189,3 +189,6 @@ if (app.Environment.IsDevelopment())
 
 app.Run();
 
+// Lets the integration test project start this app in memory (WebApplicationFactory<Program>).
+public partial class Program { }
+
