@@ -11,6 +11,8 @@ public class AuthService : IAuthService
 {
     private static readonly TimeSpan VerificationLifetime = TimeSpan.FromHours(24);
     private static readonly TimeSpan RefreshLifetime = TimeSpan.FromDays(30);
+    // Short, because anyone who gets the email can take over the account.
+    private static readonly TimeSpan PasswordResetLifetime = TimeSpan.FromMinutes(30);
     private readonly IJwtTokenService _jwtTokenService;
     private readonly IRefreshTokenRepository _refreshTokens;
 
@@ -21,6 +23,8 @@ public class AuthService : IAuthService
     private readonly IEmailVerificationTokenRepository _tokens;
     private readonly IPasswordHasher _passwordHasher;
     private readonly IEmailSender _emailSender;
+    private readonly IPasswordResetTokenRepository _resetTokens;
+    private readonly ITransactionRunner _transactions;
 
     public AuthService(
         IUserRepository users,
@@ -28,8 +32,12 @@ public class AuthService : IAuthService
         IPasswordHasher passwordHasher,
         IEmailSender emailSender,
         IJwtTokenService jwtTokenService,
-        IRefreshTokenRepository refreshTokens)
+        IRefreshTokenRepository refreshTokens,
+        IPasswordResetTokenRepository resetTokens,
+        ITransactionRunner transactions)
     {
+        _resetTokens = resetTokens;
+        _transactions = transactions;
         _users = users;
         _tokens = tokens;
         _passwordHasher = passwordHasher;
@@ -207,6 +215,99 @@ public class AuthService : IAuthService
             $"<p>Click the link to verify your email:</p><p><a href=\"{link}\">{link}</a></p>",
             cancellationToken);
     }
+
+    public async Task ForgotPasswordAsync(string email, CancellationToken cancellationToken = default)
+    {
+        var normalizedEmail = email.Trim().ToLowerInvariant();
+        var user = await _users.GetByEmailAsync(normalizedEmail, cancellationToken);
+
+        // Do nothing for unknown or deactivated accounts. The caller gets the same response either way.
+        if (user is null || !user.IsActive)
+        {
+            return;
+        }
+
+        var now = DateTime.UtcNow;
+
+        // Only the newest link works, so an old email left in an inbox is useless.
+        await _resetTokens.InvalidateAllForUserAsync(user.Id, now, cancellationToken);
+
+        var token = TokenHelper.GenerateToken();
+        await _resetTokens.AddAsync(new PasswordResetToken
+        {
+            UserId = user.Id,
+            TokenHash = TokenHelper.HashToken(token),
+            ExpiresAtUtc = now.Add(PasswordResetLifetime),
+            CreatedAtUtc = now
+        }, cancellationToken);
+
+        var link = $"{FrontendBaseUrl}/reset-password?token={token}";
+        await _emailSender.SendAsync(
+            user.Email,
+            "Reset your password",
+            $"<p>Someone asked to reset the password for your Soccer Club account.</p>" +
+            $"<p>Click the link to choose a new password. It works once and expires in {PasswordResetLifetime.TotalMinutes} minutes:</p>" +
+            $"<p><a href=\"{link}\">{link}</a></p>" +
+            "<p>If this wasn't you, ignore this email. Your password won't change.</p>",
+            cancellationToken);
+    }
+
+    public Task ResetPasswordAsync(string token, string newPassword, CancellationToken cancellationToken = default) =>
+        _transactions.ExecuteAsync(async () =>
+        {
+            var now = DateTime.UtcNow;
+
+            // One message for unknown, used and expired links, so the reply gives nothing away.
+            var userId = await _resetTokens.TryUseAsync(TokenHelper.HashToken(token), now, cancellationToken)
+                ?? throw new ValidationException("This reset link is invalid or has expired. Request a new one.");
+
+            var user = await _users.GetByIdAsync(userId, cancellationToken);
+            if (user is null || !user.IsActive)
+            {
+                throw new ValidationException("This reset link is invalid or has expired. Request a new one.");
+            }
+
+            user.PasswordHash = _passwordHasher.Hash(newPassword);
+            user.UpdatedAtUtc = now;
+
+            // The link reached their inbox, which proves they own the email address.
+            if (!user.IsEmailVerified)
+            {
+                user.IsEmailVerified = true;
+                user.EmailVerifiedAtUtc = now;
+            }
+
+            await _users.UpdateAsync(user, cancellationToken);
+
+            // Whoever knew the old password is logged out everywhere, and other reset links stop working.
+            await _refreshTokens.RevokeAllForUserAsync(user.Id, now, cancellationToken);
+            await _resetTokens.InvalidateAllForUserAsync(user.Id, now, cancellationToken);
+
+            return true;
+        }, cancellationToken);
+
+    public Task<AuthResult> ChangePasswordAsync(Guid userId, string currentPassword, string newPassword, CancellationToken cancellationToken = default) =>
+        _transactions.ExecuteAsync(async () =>
+        {
+            var user = await _users.GetByIdAsync(userId, cancellationToken)
+                ?? throw new NotFoundException("User not found.");
+
+            // 400, not 401: the user is logged in, they just typed the wrong current password.
+            if (!_passwordHasher.Verify(currentPassword, user.PasswordHash))
+            {
+                throw new ValidationException("Current password is incorrect.");
+            }
+
+            var now = DateTime.UtcNow;
+            user.PasswordHash = _passwordHasher.Hash(newPassword);
+            user.UpdatedAtUtc = now;
+            await _users.UpdateAsync(user, cancellationToken);
+
+            await _refreshTokens.RevokeAllForUserAsync(user.Id, now, cancellationToken);
+            await _resetTokens.InvalidateAllForUserAsync(user.Id, now, cancellationToken);
+
+            return await IssueTokensAsync(user, cancellationToken);
+        }, cancellationToken);
 
     public async Task<UserProfileResponse> GetCurrentUserAsync(Guid userId, CancellationToken cancellationToken = default)
     {

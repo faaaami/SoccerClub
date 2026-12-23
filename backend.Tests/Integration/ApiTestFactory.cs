@@ -1,5 +1,8 @@
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.Hosting;
+using Microsoft.AspNetCore.TestHost;
+using backend.Application.Interfaces.Services;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using backend.Infrastructure.Persistence;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
@@ -16,6 +19,9 @@ public class ApiTestFactory : WebApplicationFactory<Program>
 
     public string ConnectionString { get; } = ReadConnectionString();
 
+    // Every email the app sends during the tests.
+    public FakeEmailSender Emails { get; } = new();
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         // "Testing" keeps the development seeder from writing sample data.
@@ -28,6 +34,12 @@ public class ApiTestFactory : WebApplicationFactory<Program>
         builder.UseSetting("Jwt:Audience", "SoccerClub.Client");
         builder.UseSetting("Jwt:Key", "integration-tests-only-key-do-not-use-in-production-0123456789");
         builder.UseSetting("Jwt:ExpiresMinutes", "15");
+
+        builder.ConfigureTestServices(services =>
+        {
+            services.RemoveAll<IEmailSender>();
+            services.AddSingleton<IEmailSender>(Emails);
+        });
     }
 
     // Builds the app once per factory, then brings the test database schema up to date.
