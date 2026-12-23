@@ -1,4 +1,5 @@
 using backend.Application.Common.Paging;
+using backend.Application.Common.Scheduling;
 using backend.Application.DTOs.Admin.Grounds;
 using backend.Domain.Entities;
 using backend.Domain.Enums;
@@ -14,6 +15,8 @@ public interface IAdminGroundRepository
     // Tracked, with photos loaded, so it can be changed and saved.
     Task<Ground?> GetByIdAsync(Guid id, CancellationToken cancellationToken = default);
     Task<bool> HasBookingsAsync(Guid groundId, CancellationToken cancellationToken = default);
+    // Confirmed bookings on the ground that haven't finished by fromUtc, soonest first.
+    Task<IReadOnlyList<TimeRange>> GetUpcomingConfirmedBookingsAsync(Guid groundId, DateTime fromUtc, CancellationToken cancellationToken = default);
     Task<IReadOnlyList<BlockRow>> GetBlocksFromAsync(Guid groundId, DateTime fromUtc, CancellationToken cancellationToken = default);
 
     Task AddAsync(Ground ground, CancellationToken cancellationToken = default);

@@ -1,4 +1,5 @@
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Options;
 using backend.Application.Common.Paging;
 using backend.Application.Common.Scheduling;
 using backend.Application.DTOs.Bookings;
@@ -6,6 +7,7 @@ using backend.Application.Interfaces.Repositories;
 using backend.Application.Interfaces.Services;
 using backend.Domain.Entities;
 using backend.Domain.Enums;
+using Microsoft.Extensions.Options;
 
 namespace backend.Application.Services;
 
@@ -18,17 +20,20 @@ public class BookingService : IBookingService
     private readonly IScheduleRepository _schedule;
     private readonly IBookingRepository _bookings;
     private readonly ITransactionRunner _transactions;
+    private readonly BookingOptions _options;
 
     public BookingService(
         IGroundRepository grounds,
         IScheduleRepository schedule,
         IBookingRepository bookings,
-        ITransactionRunner transactions)
+        ITransactionRunner transactions,
+        IOptions<BookingOptions> options)
     {
         _grounds = grounds;
         _schedule = schedule;
         _bookings = bookings;
         _transactions = transactions;
+        _options = options.Value;
     }
 
     public async Task<BookingResponse> CreateAsync(Guid userId, CreateBookingRequest request, CancellationToken cancellationToken = default)
@@ -43,55 +48,40 @@ public class BookingService : IBookingService
             throw new ValidationException("Start time must be on the hour.");
         }
 
-        var ground = await _grounds.GetActiveByIdAsync(request.GroundId, cancellationToken)
-            ?? throw new NotFoundException("Ground not found.");
-
-        if (request.DurationMinutes == 60 && !ground.AllowsSixtyMinutes)
-        {
-            throw new ValidationException("This ground does not allow 60 minute sessions.");
-        }
-
-        if (request.DurationMinutes == 90 && !ground.AllowsNinetyMinutes)
-        {
-            throw new ValidationException("This ground does not allow 90 minute sessions.");
-        }
-
         var nowUtc = DateTime.UtcNow;
         var startUtc = UaeTime.ToUtc(request.Date, request.StartTime);
         var endUtc = startUtc.AddMinutes(request.DurationMinutes);
 
-        if (startUtc <= nowUtc)
-        {
-            throw new ValidationException("This time has already passed.");
-        }
-
-        var openUtc = UaeTime.ToUtc(request.Date, ground.OpeningTime);
-        var closeUtc = UaeTime.ToUtc(request.Date, ground.ClosingTime);
-
-        if (startUtc < openUtc || endUtc > closeUtc)
-        {
-            throw new ValidationException("This time is outside the ground's opening hours.");
-        }
-
-        var price = Math.Round(ground.HourlyRate * request.DurationMinutes / 60m, 2);
-
-        var booking = new Booking
-        {
-            UserId = userId,
-            GroundId = ground.Id,
-            SlotStartUtc = startUtc,
-            SlotEndUtc = endUtc,
-            DurationMinutes = request.DurationMinutes,
-            Price = price,
-            Status = BookingStatus.Confirmed,
-            CreatedAtUtc = nowUtc
-        };
+        BookingWindow.EnsureBookable(_options, request.Date, startUtc, nowUtc);
 
         return await _transactions.ExecuteAsync(async () =>
         {
             // Lock order is always user, then ground, so concurrent requests can't deadlock.
             await _bookings.LockUserAsync(userId, cancellationToken);
-            await _bookings.LockGroundAsync(ground.Id, cancellationToken);
+            await _bookings.LockGroundAsync(request.GroundId, cancellationToken);
+
+            // Read the ground after locking it, so an admin can't change its hours or deactivate it
+            // between this check and the save.
+            var ground = await _grounds.GetActiveByIdAsync(request.GroundId, cancellationToken)
+                ?? throw new NotFoundException("Ground not found.");
+
+            if (request.DurationMinutes == 60 && !ground.AllowsSixtyMinutes)
+            {
+                throw new ValidationException("This ground does not allow 60 minute sessions.");
+            }
+
+            if (request.DurationMinutes == 90 && !ground.AllowsNinetyMinutes)
+            {
+                throw new ValidationException("This ground does not allow 90 minute sessions.");
+            }
+
+            var openUtc = UaeTime.ToUtc(request.Date, ground.OpeningTime);
+            var closeUtc = UaeTime.ToUtc(request.Date, ground.ClosingTime);
+
+            if (startUtc < openUtc || endUtc > closeUtc)
+            {
+                throw new ValidationException("This time is outside the ground's opening hours.");
+            }
 
             var upcoming = await _bookings.CountUpcomingConfirmedAsync(userId, nowUtc, cancellationToken);
             if (upcoming >= MaxUpcomingBookingsPerUser)
@@ -109,9 +99,21 @@ public class BookingService : IBookingService
                 throw new ConflictException("This slot is no longer available.");
             }
 
+            var booking = new Booking
+            {
+                UserId = userId,
+                GroundId = ground.Id,
+                SlotStartUtc = startUtc,
+                SlotEndUtc = endUtc,
+                DurationMinutes = request.DurationMinutes,
+                Price = Math.Round(ground.HourlyRate * request.DurationMinutes / 60m, 2),
+                Status = BookingStatus.Confirmed,
+                CreatedAtUtc = nowUtc
+            };
+
             await _bookings.AddAsync(booking, cancellationToken);
 
-            return ToResponse(booking, ground.Name);
+            return ToResponse(booking, ground.Name, nowUtc);
         }, cancellationToken);
     }
 
@@ -152,6 +154,12 @@ public class BookingService : IBookingService
             throw new ConflictException("This booking has already started and can't be cancelled.");
         }
 
+        if (!IsBeforeCancellationCutoff(booking, nowUtc))
+        {
+            throw new ConflictException(
+                $"Bookings can only be cancelled up to {_options.CancellationCutoffHours} hours before the start time. Please contact the venue.");
+        }
+
         booking.Status = BookingStatus.Cancelled;
         booking.CancelledAtUtc = nowUtc;
         booking.CancelledByUserId = userId;
@@ -161,15 +169,12 @@ public class BookingService : IBookingService
         return ToResponse(booking, booking.Ground.Name, nowUtc);
     }
 
-    // A confirmed booking is upcoming until it ends. Cancelled bookings are always past.
-    private static bool IsUpcoming(Booking booking, DateTime nowUtc) =>
-        booking.Status == BookingStatus.Confirmed && booking.SlotEndUtc > nowUtc;
+    // Customers can cancel a confirmed booking only while the cutoff is still ahead of them.
+    private bool IsBeforeCancellationCutoff(Booking booking, DateTime nowUtc) =>
+        booking.SlotStartUtc >= nowUtc.AddHours(_options.CancellationCutoffHours);
 
-    private static BookingResponse ToResponse(Booking booking, string groundName, DateTime? nowUtc = null)
-    {
-        var now = nowUtc ?? DateTime.UtcNow;
-
-        return new BookingResponse(
+    private BookingResponse ToResponse(Booking booking, string groundName, DateTime nowUtc) =>
+        new(
             booking.Id,
             booking.GroundId,
             groundName,
@@ -179,6 +184,7 @@ public class BookingService : IBookingService
             booking.DurationMinutes,
             booking.Price,
             booking.Status.ToString(),
-            booking.Status == BookingStatus.Confirmed && booking.SlotStartUtc > now);
-    }
+            booking.Status == BookingStatus.Confirmed
+                && booking.SlotStartUtc > nowUtc
+                && IsBeforeCancellationCutoff(booking, nowUtc));
 }

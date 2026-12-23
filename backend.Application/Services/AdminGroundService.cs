@@ -17,10 +17,14 @@ public class AdminGroundService : IAdminGroundService
     private const int PhotoUrlMaxLength = 500;
 
     private readonly IAdminGroundRepository _grounds;
+    private readonly IBookingRepository _bookings;   // for LockGroundAsync
+    private readonly ITransactionRunner _transactions;
 
-    public AdminGroundService(IAdminGroundRepository grounds)
+    public AdminGroundService(IAdminGroundRepository grounds, IBookingRepository bookings, ITransactionRunner transactions)
     {
         _grounds = grounds;
+        _bookings = bookings;
+        _transactions = transactions;
     }
 
     public async Task<PagedResult<AdminGroundSummary>> SearchAsync(string? search, string? emirate, string? active, PageRequest page, CancellationToken cancellationToken = default)
@@ -52,17 +56,35 @@ public class AdminGroundService : IAdminGroundService
         return await ToDetailAsync(ground, cancellationToken);
     }
 
-    public async Task<AdminGroundDetail> UpdateAsync(Guid id, GroundDetailsRequest request, CancellationToken cancellationToken = default)
-    {
-        var ground = await RequireGroundAsync(id, cancellationToken);
-        ApplyDetails(ground, request);
-        ground.UpdatedAtUtc = DateTime.UtcNow;
+    // Changing hours or session lengths must not leave upcoming bookings outside the new rules.
+    // The ground is locked first, so a customer can't book a slot while the change is being checked.
+    public Task<AdminGroundDetail> UpdateAsync(Guid id, GroundDetailsRequest request, CancellationToken cancellationToken = default) =>
+        _transactions.ExecuteAsync(async () =>
+        {
+            await _bookings.LockGroundAsync(id, cancellationToken);
 
-        await _grounds.UpdateAsync(ground, cancellationToken);
+            var ground = await RequireGroundAsync(id, cancellationToken);
+            ApplyDetails(ground, request);
 
-        return await ToDetailAsync(ground, cancellationToken);
-    }
+            var upcoming = await _grounds.GetUpcomingConfirmedBookingsAsync(id, DateTime.UtcNow, cancellationToken);
+            var misfits = upcoming.Where(b => !FitsSchedule(ground, b)).ToList();
 
+            if (misfits.Count > 0)
+            {
+                var first = misfits[0];
+                throw new ConflictException(
+                    $"{Plural(misfits.Count, "upcoming booking")} would fall outside the new opening hours or session lengths. " +
+                    $"The first is on {UaeTime.ToDate(first.Start):yyyy-MM-dd} at {UaeTime.ToTime(first.Start):HH:mm}. " +
+                    "Move or cancel them first.");
+            }
+
+            ground.UpdatedAtUtc = DateTime.UtcNow;
+            await _grounds.UpdateAsync(ground, cancellationToken);
+
+            return await ToDetailAsync(ground, cancellationToken);
+        }, cancellationToken);
+
+    // A deactivated ground disappears from the site, so it can't still have customers coming to play.
     public async Task<AdminGroundDetail> SetStatusAsync(Guid id, bool? isActive, CancellationToken cancellationToken = default)
     {
         if (isActive is null)
@@ -70,13 +92,28 @@ public class AdminGroundService : IAdminGroundService
             throw new ValidationException("IsActive is required.");
         }
 
-        var ground = await RequireGroundAsync(id, cancellationToken);
-        ground.IsActive = isActive.Value;
-        ground.UpdatedAtUtc = DateTime.UtcNow;
+        return await _transactions.ExecuteAsync(async () =>
+        {
+            await _bookings.LockGroundAsync(id, cancellationToken);
 
-        await _grounds.UpdateAsync(ground, cancellationToken);
+            var ground = await RequireGroundAsync(id, cancellationToken);
 
-        return await ToDetailAsync(ground, cancellationToken);
+            if (!isActive.Value && ground.IsActive)
+            {
+                var upcoming = await _grounds.GetUpcomingConfirmedBookingsAsync(id, DateTime.UtcNow, cancellationToken);
+                if (upcoming.Count > 0)
+                {
+                    throw new ConflictException(
+                        $"This ground has {Plural(upcoming.Count, "upcoming booking")}. Move or cancel them before deactivating it.");
+                }
+            }
+
+            ground.IsActive = isActive.Value;
+            ground.UpdatedAtUtc = DateTime.UtcNow;
+            await _grounds.UpdateAsync(ground, cancellationToken);
+
+            return await ToDetailAsync(ground, cancellationToken);
+        }, cancellationToken);
     }
 
     public async Task DeleteAsync(Guid id, CancellationToken cancellationToken = default)
@@ -189,6 +226,26 @@ public class AdminGroundService : IAdminGroundService
         ground.OpeningTime = request.OpeningTime;
         ground.ClosingTime = request.ClosingTime;
     }
+
+    // True if the booking is still a session length the ground allows, inside its opening hours on that day.
+    private static bool FitsSchedule(Ground ground, TimeRange booking)
+    {
+        var minutes = (int)(booking.End - booking.Start).TotalMinutes;
+        var lengthAllowed = minutes switch
+        {
+            60 => ground.AllowsSixtyMinutes,
+            90 => ground.AllowsNinetyMinutes,
+            _ => true
+        };
+
+        var date = UaeTime.ToDate(booking.Start);
+
+        return lengthAllowed
+            && booking.Start >= UaeTime.ToUtc(date, ground.OpeningTime)
+            && booking.End <= UaeTime.ToUtc(date, ground.ClosingTime);
+    }
+
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 
     private static void ValidatePhoto(GroundPhotoRequest request)
     {

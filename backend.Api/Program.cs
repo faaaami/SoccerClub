@@ -71,6 +71,12 @@ builder.Services.AddDbContext<AppDbContext>(options =>
 builder.Services.Configure<JwtOptions>(builder.Configuration.GetSection(JwtOptions.SectionName));
 builder.Services.Configure<SmtpOptions>(builder.Configuration.GetSection(SmtpOptions.SectionName));
 
+// Booking rules. The defaults live in BookingOptions; a bad value stops the app at startup, not at the first booking.
+builder.Services.AddOptions<BookingOptions>()
+    .Bind(builder.Configuration.GetSection(BookingOptions.SectionName))
+    .Validate(o => o.IsValid(), "Booking settings are invalid: MaxDaysAhead must be at least 1, and the other values can't be negative.")
+    .ValidateOnStart();
+
 // Infra Di
 builder.Services.AddInfrastructure();
 // Application Di
