@@ -143,20 +143,24 @@ builder.Services.AddCors(options =>
             .AllowCredentials());
 });
 
-// Rate limit: 3 resend-verification requests per IP every 15 minutes.
+// Rate limits per IP: 3 requests every 15 minutes for endpoints that send email,
+// so nobody can flood an inbox or our mail server.
 builder.Services.AddRateLimiter(options =>
 {
     options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
 
-    options.AddPolicy<string>("resend-verification", httpContext =>
-        RateLimitPartition.GetFixedWindowLimiter(
-            httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
-            _ => new FixedWindowRateLimiterOptions
-            {
-                PermitLimit = 3,
-                Window = TimeSpan.FromMinutes(15),
-                QueueLimit = 0
-            }));
+    foreach (var policy in new[] { "resend-verification", "forgot-password" })
+    {
+        options.AddPolicy<string>(policy, httpContext =>
+            RateLimitPartition.GetFixedWindowLimiter(
+                httpContext.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+                _ => new FixedWindowRateLimiterOptions
+                {
+                    PermitLimit = 3,
+                    Window = TimeSpan.FromMinutes(15),
+                    QueueLimit = 0
+                }));
+    }
 
     options.OnRejected = async (context, cancellationToken) =>
     {
