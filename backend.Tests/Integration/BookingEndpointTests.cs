@@ -127,6 +127,108 @@ public class BookingEndpointTests : IAsyncLifetime
         Assert.Equal(HttpStatusCode.Created, next.StatusCode);
     }
 
+    // The default window is 30 days. 32 UTC days ahead is always past it, whatever the UAE date is today.
+    [Fact]
+    public async Task Booking_too_far_ahead_is_rejected()
+    {
+        using var client = LoggedInClient();
+
+        var slot = new CreateBookingRequest(
+            _groundId,
+            DateOnly.FromDateTime(DateTime.UtcNow.AddDays(32)),
+            new TimeOnly(10, 0),
+            DurationMinutes: 60);
+
+        var response = await client.PostAsJsonAsync("/api/v1/bookings", slot);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("30 days ahead", await MessageOf(response));
+    }
+
+    // The next full hour is always less than 60 minutes away, so it is inside the 1 hour lead time.
+    // The lead time is checked before opening hours, so this holds at any time of day.
+    [Fact]
+    public async Task Booking_a_slot_that_starts_too_soon_is_rejected()
+    {
+        using var client = LoggedInClient();
+
+        var nowUae = DateTime.UtcNow.AddHours(4);
+        var nextHour = new DateTime(nowUae.Year, nowUae.Month, nowUae.Day, nowUae.Hour, 0, 0).AddHours(1);
+
+        var slot = new CreateBookingRequest(
+            _groundId,
+            DateOnly.FromDateTime(nextHour),
+            new TimeOnly(nextHour.Hour, 0),
+            DurationMinutes: 60);
+
+        var response = await client.PostAsJsonAsync("/api/v1/bookings", slot);
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        Assert.Contains("at least 1 hour", await MessageOf(response));
+    }
+
+    [Fact]
+    public async Task Cancelling_more_than_24_hours_ahead_is_allowed()
+    {
+        using var client = LoggedInClient();
+
+        var created = await client.PostAsJsonAsync("/api/v1/bookings", Slot(10, 60));
+        Assert.Equal(HttpStatusCode.Created, created.StatusCode);
+
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var data = json.RootElement.GetProperty("data");
+        Assert.True(data.GetProperty("canCancel").GetBoolean());
+
+        var cancel = await client.PostAsync($"/api/v1/bookings/{data.GetProperty("id").GetGuid()}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.OK, cancel.StatusCode);
+    }
+
+    // The booking is saved straight to the database, about 5 hours ahead, which is inside the 24 hour cutoff.
+    // Booking it through the API would depend on whether the ground is open at that hour when the test runs.
+    [Fact]
+    public async Task Cancelling_inside_the_cutoff_is_rejected()
+    {
+        var startUtc = DateTime.UtcNow.Date.AddHours(DateTime.UtcNow.Hour + 5);
+
+        Guid bookingId;
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var booking = new Booking
+            {
+                UserId = _userId,
+                GroundId = _groundId,
+                SlotStartUtc = startUtc,
+                SlotEndUtc = startUtc.AddMinutes(60),
+                DurationMinutes = 60,
+                Price = 150m,
+                Status = BookingStatus.Confirmed,
+                CreatedAtUtc = DateTime.UtcNow,
+            };
+            db.Bookings.Add(booking);
+            await db.SaveChangesAsync();
+            bookingId = booking.Id;
+        }
+
+        using var client = LoggedInClient();
+        var cancel = await client.PostAsync($"/api/v1/bookings/{bookingId}/cancel", null);
+
+        Assert.Equal(HttpStatusCode.Conflict, cancel.StatusCode);
+        Assert.Contains("24 hours", await MessageOf(cancel));
+
+        // Still confirmed.
+        using var check = _factory.Services.CreateScope();
+        var saved = await check.ServiceProvider.GetRequiredService<AppDbContext>().Bookings.SingleAsync(b => b.Id == bookingId);
+        Assert.Equal(BookingStatus.Confirmed, saved.Status);
+    }
+
+    private static async Task<string> MessageOf(HttpResponseMessage response)
+    {
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("message").GetString() ?? string.Empty;
+    }
+
     private HttpClient LoggedInClient()
     {
         var client = _factory.CreateClient();

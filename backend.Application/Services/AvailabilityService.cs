@@ -1,9 +1,11 @@
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Options;
 using backend.Application.Common.Scheduling;
 using backend.Application.DTOs.Availability;
 using backend.Application.Interfaces.Repositories;
 using backend.Application.Interfaces.Services;
 using backend.Domain.Enums;
+using Microsoft.Extensions.Options;
 
 namespace backend.Application.Services;
 
@@ -14,15 +16,20 @@ public class AvailabilityService : IAvailabilityService
 
     private readonly IGroundRepository _grounds;
     private readonly IScheduleRepository _schedule;
+    private readonly BookingOptions _options;
 
-    public AvailabilityService(IGroundRepository grounds, IScheduleRepository schedule)
+    public AvailabilityService(IGroundRepository grounds, IScheduleRepository schedule, IOptions<BookingOptions> options)
     {
         _grounds = grounds;
         _schedule = schedule;
+        _options = options.Value;
     }
 
     public async Task<AvailabilityResponse> GetAvailabilityAsync(Guid groundId, DateOnly date, int durationMinutes, CancellationToken cancellationToken = default)
     {
+        var nowUtc = DateTime.UtcNow;
+        BookingWindow.EnsureDateInRange(_options, date, nowUtc);
+
         var ground = await _grounds.GetActiveByIdAsync(groundId, cancellationToken)
             ?? throw new NotFoundException("Ground not found.");
 
@@ -45,15 +52,20 @@ public class AvailabilityService : IAvailabilityService
         var price = Math.Round(ground.HourlyRate * durationMinutes / 60m, 2);
         var slots = new List<SlotResponse>();
 
+        // Slots that start too soon (or have already started) can't be booked any more.
+        var earliestStartUtc = BookingWindow.EarliestStartUtc(_options, nowUtc);
+
         for (var start = dayStart; start.AddMinutes(durationMinutes) <= dayEnd; start = start.AddMinutes(StepMinutes))
         {
             var end = start.AddMinutes(durationMinutes);
 
             // Only a slot that starts exactly when a booking starts is "Booked".
-            // Other start times that overlap a booking (or a block) are unavailable.
+            // Other start times that overlap a booking (or a block), or start too soon, are unavailable.
             var status = bookings.Any(b => b.Start == start)
                 ? SlotStatus.Booked
-                : bookings.Any(b => Overlaps(b, start, end)) || blocks.Any(b => Overlaps(b, start, end))
+                : start < earliestStartUtc
+                  || bookings.Any(b => Overlaps(b, start, end))
+                  || blocks.Any(b => Overlaps(b, start, end))
                     ? SlotStatus.Blocked
                     : SlotStatus.Free;
 

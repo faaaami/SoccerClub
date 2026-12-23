@@ -1,5 +1,6 @@
 using backend.Application.Common.Paging;
 using backend.Application.Common.Exceptions;
+using backend.Application.Common.Scheduling;
 using backend.Application.DTOs.Admin.Grounds;
 using backend.Application.Interfaces.Repositories;
 using backend.Domain.Entities;
@@ -69,6 +70,14 @@ public class AdminGroundRepository : IAdminGroundRepository
 
     public Task<bool> HasBookingsAsync(Guid groundId, CancellationToken cancellationToken = default) =>
         _db.Bookings.AnyAsync(b => b.GroundId == groundId, cancellationToken);
+
+    public async Task<IReadOnlyList<TimeRange>> GetUpcomingConfirmedBookingsAsync(Guid groundId, DateTime fromUtc, CancellationToken cancellationToken = default) =>
+        await _db.Bookings
+            .AsNoTracking()
+            .Where(b => b.GroundId == groundId && b.Status == BookingStatus.Confirmed && b.SlotEndUtc > fromUtc)
+            .OrderBy(b => b.SlotStartUtc)
+            .Select(b => new TimeRange(b.SlotStartUtc, b.SlotEndUtc))
+            .ToListAsync(cancellationToken);
 
     public async Task<IReadOnlyList<BlockRow>> GetBlocksFromAsync(Guid groundId, DateTime fromUtc, CancellationToken cancellationToken = default) =>
         await _db.BlockedSlots
